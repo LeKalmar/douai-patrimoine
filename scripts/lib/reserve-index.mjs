@@ -56,6 +56,13 @@ export function indexNotices(xml, { whitelist = null, multiSep = '§', captureRa
   const barcodeByNotice = new Map();       // noticeId -> $995$f (barcode propre à la notice)
   const uf = makeUnionFind();
   const reliureNodes = new Set();          // noticeId ayant au moins un lien $481/$482
+  // Sens des liens, pour l'ordre des pièces dans le volume (inventaire public) :
+  // 482 « relié à la suite de » → la notice visée est en tête ; 481 « aussi
+  // relié dans ce volume » → la notice qui le porte est en tête, et l'ordre
+  // de ses 481 est l'ordre des pièces suivantes.
+  const headScore = new Map();             // noticeId -> nombre d'indices « en tête »
+  const order481 = new Map();              // noticeId -> [noticeId cités en 481, dans l'ordre]
+  const coteByNotice = new Map();          // noticeId -> cote (départage)
 
   let count = 0;
   for (const recXml of iterateRecords(xml)) {
@@ -91,6 +98,15 @@ export function indexNotices(xml, { whitelist = null, multiSep = '§', captureRa
       reliureNodes.add(noticeId);
       reliureNodes.add(t);
     }
+    const list481 = getAllSubfields(rec, '481', '3').map(s => s.trim()).filter(t => t && t !== noticeId);
+    if (list481.length) {
+      order481.set(noticeId, list481);
+      headScore.set(noticeId, (headScore.get(noticeId) || 0) + list481.length);
+    }
+    for (const t of getAllSubfields(rec, '482', '3').map(s => s.trim())) {
+      if (t && t !== noticeId) headScore.set(t, (headScore.get(t) || 0) + 1);
+    }
+    for (const s of getAllSubfields(rec, '940', 's')) { if (s.trim()) { coteByNotice.set(noticeId, s.trim()); break; } }
 
     count++;
   }
@@ -107,17 +123,29 @@ export function indexNotices(xml, { whitelist = null, multiSep = '§', captureRa
   const reliureSiblings = new Map(); // barcode -> [barcodes des autres documents du même volume]
   const reliureGroups = [];          // [ [barcode, barcode, ...], ... ] — un tableau par groupe (≥2 membres)
   let reliureGroupCount = 0;
+  const reliureOrder = new Map();    // barcode -> [barcodes du volume, pièce de tête d'abord]
+  const byCote = (a, b) => String(coteByNotice.get(a) || '').localeCompare(String(coteByNotice.get(b) || ''), 'fr', { numeric: true });
   for (const members of groupsByRoot.values()) {
     const barcodes = [...new Set([...members].map(id => barcodeByNotice.get(id)).filter(Boolean))];
     if (barcodes.length < 2) continue; // groupe sans au moins 2 exemplaires identifiés : rien à propager
     reliureGroupCount++;
     reliureGroups.push(barcodes);
     for (const bc of barcodes) reliureSiblings.set(bc, barcodes.filter(b => b !== bc));
+
+    // Ordre : la notice la plus désignée comme tête (départage par cote),
+    // puis ses 481 dans l'ordre, puis le reste par cote.
+    const ids = [...members];
+    const head = ids.slice().sort((a, b) => (headScore.get(b) || 0) - (headScore.get(a) || 0) || byCote(a, b))[0];
+    const ordered = [head];
+    for (const t of order481.get(head) || []) if (members.has(t) && !ordered.includes(t)) ordered.push(t);
+    for (const id of ids.slice().sort(byCote)) if (!ordered.includes(id)) ordered.push(id);
+    const orderedBarcodes = [...new Set(ordered.map(id => barcodeByNotice.get(id)).filter(Boolean))];
+    for (const bc of orderedBarcodes) reliureOrder.set(bc, orderedBarcodes);
   }
 
   return {
     notices, primaryItemToNotice, coteToNotice, count,
-    reliureSiblings, reliureGroupCount, reliureGroups,
+    reliureSiblings, reliureGroupCount, reliureGroups, reliureOrder,
   };
 }
 
@@ -221,6 +249,12 @@ export function buildItems(xml, index, { whitelist = null, multiSep = '§', vign
       const siblings = index.reliureSiblings.get(barcode);
       if (siblings && siblings.length) {
         merged._relies = siblings;
+        // Ordre des pièces dans le volume (tête d'abord) : l'inventaire public
+        // n'affiche qu'une entrée par volume, la tête, et liste les pièces dans
+        // sa fiche (js/inventaire-page.js, groupVolumes()). _relies reste
+        // inchangé pour la cascade du récolement.
+        const ordre = index.reliureOrder && index.reliureOrder.get(barcode);
+        if (ordre) merged._reliureOrdre = ordre;
         stats.reliureItems++;
       }
     }

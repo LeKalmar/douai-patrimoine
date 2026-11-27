@@ -1,0 +1,443 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="robots" content="noindex, nofollow">
+  <!-- Contrôle d'accès de l'espace pro -->
+  <script>
+    if (localStorage.getItem('rp_admin_auth') !== '1') window.location.replace('index.html');
+  </script>
+  <title>Notices pour Syracuse — Réserve patrimoniale</title>
+  <link rel="stylesheet" href="fonts.css">
+  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="css/admin.css">
+  <style>
+    /* Liste */
+    /* Le style des boutons (display:inline-flex) l'emporterait sur [hidden]. */
+    #contenu [hidden] { display: none !important; }
+    #ns-kpis .pro-kpi { flex-basis: 150px; }
+    .pro-toolbar__filters > select.pro-input { max-width: 15rem; }
+    .ns-selbar {
+      display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 0.75rem; padding: 0.6rem 0.9rem;
+      background: var(--pro-bleu-pale); border: 1px solid var(--pro-bleu-bord); border-bottom: 0; font-size: 0.82rem;
+    }
+    .ns-selbar strong { color: var(--pro-bleu); }
+    #ns-table td.ns-cb, #ns-table th.ns-cb { width: 2.4rem; padding-right: 0; }
+    #ns-table input[type="checkbox"] { width: 18px; height: 18px; accent-color: var(--pro-bleu); cursor: pointer; }
+    #ns-table tbody tr { cursor: pointer; }
+    .ns-open { all: unset; cursor: pointer; color: var(--pro-bleu); font-weight: 600; text-decoration: underline; text-underline-offset: 2px; }
+    .ns-open:focus-visible { outline: 2px solid var(--pro-carmin); outline-offset: 2px; }
+    .ns-titre { max-width: 22rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .ns-auteur { max-width: 11rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .ns-type { font-size: 0.76rem; font-weight: 600; white-space: nowrap; }
+    .ns-type--untested::after { content: " ⚑"; color: var(--pro-dec-braderie-ink); }
+    .ns-995note { margin-left: 0.35rem; font: 600 0.62rem var(--pro-font-mono); color: var(--pro-texte-doux); border: 1px solid var(--pro-trait); padding: 0.05rem 0.3rem; }
+    .ns-local { color: var(--pro-bleu); font-weight: 700; }
+    .ns-ctrl { display: inline-flex; align-items: center; gap: 0.25rem; font-size: 0.75rem; font-weight: 700; white-space: nowrap; }
+    .ns-ctrl--err { color: var(--pro-carmin-fonce); }
+    .ns-ctrl--warn { color: var(--pro-dec-braderie-ink); }
+    .ns-ctrl--ok { color: var(--pro-ok); }
+
+    /* Éditeur */
+    .ns-ed-bar {
+      display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 0.75rem; padding: 0.75rem 1rem;
+      background: #fff; border: 1px solid var(--pro-carte-bord); margin-bottom: 0.9rem;
+    }
+    .ns-ed-bar h2 { margin: 0; font: 700 1.3rem var(--pro-font-mono); color: var(--pro-bleu); }
+    .ns-ed-bar .ns-spacer { flex: 1; }
+    .ns-dirty { font-size: 0.75rem; font-weight: 700; color: var(--pro-dec-braderie-ink); }
+    .ns-lock { padding: 0.65rem 0.9rem; margin-bottom: 0.9rem; background: var(--pro-ok-fond); border-left: 4px solid var(--pro-ok); font-size: 0.82rem; }
+    .ns-ed-grid { display: grid; grid-template-columns: minmax(0, 1fr) 17.5rem; gap: 1rem; align-items: start; }
+    @media (max-width: 62rem) { .ns-ed-grid { grid-template-columns: 1fr; } }
+    .ns-bloc { background: #fff; border: 1px solid var(--pro-carte-bord); padding: 0.8rem 1rem 0.9rem; margin-bottom: 0.75rem; }
+    .ns-bloc__title { display: flex; align-items: baseline; gap: 0.6rem; margin: 0 0 0.6rem; font: 700 0.95rem var(--pro-font-body); color: var(--pro-texte); }
+    .ns-bloc__n { font: 700 0.75rem var(--pro-font-mono); color: #fff; background: var(--pro-bleu); padding: 0.1rem 0.4rem; }
+    .ns-head-grid { display: grid; grid-template-columns: 12rem 1fr 1fr; gap: 0.75rem; }
+    @media (max-width: 48rem) { .ns-head-grid { grid-template-columns: 1fr; } }
+    .ns-field { border-top: 1px solid var(--pro-filet); padding: 0.55rem 0; }
+    .ns-field:first-of-type { border-top: 0; padding-top: 0; }
+    .ns-field--995 { background: #F6F7FE; margin: 0 -0.6rem; padding-left: 0.6rem; padding-right: 0.6rem; border-left: 3px solid var(--pro-bleu); }
+    .ns-field__head { display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem; }
+    .ns-field__head .pro-input { height: 34px; padding: 0 0.4rem; }
+    .ns-tag { width: 3.6rem; font-weight: 700; color: var(--pro-bleu); text-align: center; }
+    .ns-ind { width: 2.1rem; text-align: center; }
+    .ns-tagname { font-size: 0.75rem; color: var(--pro-texte-doux); flex: 1; min-width: 8rem; }
+    .ns-fieldbtns, .ns-subbtns { display: inline-flex; gap: 0.15rem; }
+    .ns-mini { width: 30px; height: 30px; min-height: 30px; }
+    .ns-subs { margin: 0.35rem 0 0 1.6rem; display: grid; gap: 0.3rem; }
+    .ns-sub { display: grid; grid-template-columns: auto 2.2rem minmax(0, 1fr) 7.5rem auto; align-items: center; gap: 0.3rem; }
+    .ns-sub .pro-input { height: 34px; padding: 0 0.5rem; }
+    .ns-dollar { font: 700 0.8rem var(--pro-font-mono); color: var(--pro-carmin); }
+    .ns-code { text-align: center; font-family: var(--pro-font-mono); font-weight: 700; padding: 0 !important; }
+    .ns-subname { font-size: 0.7rem; color: var(--pro-texte-faible); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    @media (max-width: 40rem) {
+      .ns-sub { grid-template-columns: auto 2.2rem minmax(0, 1fr) auto; }
+      .ns-subname { display: none; }
+      .ns-subs { margin-left: 0.4rem; }
+    }
+    .ns-addfield { margin-top: 0.4rem; }
+    /* Liens de reliure 481/482 */
+    .ns-reliure { margin: 0 0 0.75rem; padding: 0.7rem 0.85rem; background: var(--pro-bleu-pale); border-left: 3px solid var(--pro-bleu); font-size: 0.82rem; }
+    .ns-reliure__title { display: flex; align-items: center; gap: 0.4rem; margin: 0 0 0.4rem; color: var(--pro-bleu); }
+    .ns-reliure__list { margin: 0 0 0.4rem; padding-left: 1.4rem; display: grid; gap: 0.15rem; }
+    .ns-reliure__list .is-self { font-weight: 600; }
+    .ns-reliure__self { font-size: 0.68rem; font-weight: 700; color: #fff; background: var(--pro-bleu); padding: 0.05rem 0.4rem; }
+    .ns-reliure__tag { font: 700 0.66rem var(--pro-font-mono); color: var(--pro-ok-encre); background: var(--pro-ok-fond); border: 1px solid #B9DCBC; padding: 0 0.3rem; }
+    .ns-reliure__btns { display: flex; flex-wrap: wrap; gap: 0.4rem; }
+    .ns-link { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem 0.6rem; margin: 0.4rem 0 0 1.6rem; }
+    .ns-link .pro-label { margin: 0; }
+    .ns-link select.pro-input { width: auto; flex: 1 1 18rem; max-width: 36rem; height: 36px; }
+    @media (max-width: 40rem) { .ns-link { margin-left: 0.4rem; } }
+    .ns-aside > .pro-card { margin-bottom: 0.75rem; }
+    .ns-issues { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.3rem; }
+    .ns-issue { font-size: 0.78rem; padding: 0.35rem 0.55rem; border-left: 3px solid; background: var(--pro-papier); }
+    .ns-issue--err { border-color: var(--pro-carmin); color: var(--pro-carmin-fonce); }
+    .ns-issue--warn { border-color: var(--pro-dec-braderie); color: var(--pro-dec-braderie-ink); }
+    .ns-issue--info { border-color: var(--pro-trait-fort); color: var(--pro-texte-doux); }
+    .ns-issue__more { display: block; margin-top: 0.15rem; font-size: 0.72rem; color: var(--pro-texte-doux); }
+    .ns-issue .pro-btn { margin-top: 0.35rem; }
+    .ns-ok { display: flex; gap: 0.4rem; align-items: center; margin: 0; font-size: 0.8rem; color: var(--pro-ok-encre); }
+    .ns-ed-actions { display: grid; gap: 0.4rem; }
+    .ns-ed-actions .pro-btn { justify-content: flex-start; }
+    .ns-xml { margin: 0.5rem 0 0; max-height: 24rem; overflow: auto; padding: 0.75rem; background: var(--pro-papier); border: 1px solid var(--pro-trait); font: 0.7rem/1.5 var(--pro-font-mono); white-space: pre; }
+
+    /* Lot */
+    .ns-lot-grid { display: grid; grid-template-columns: minmax(0, 1fr) 20rem; gap: 1rem; align-items: start; }
+    @media (max-width: 62rem) { .ns-lot-grid { grid-template-columns: 1fr; } }
+    .ns-scope { display: grid; gap: 0.2rem; margin-bottom: 1rem; }
+    .ns-scope label { display: flex; align-items: center; gap: 0.6rem; min-height: 40px; font-size: 0.88rem; cursor: pointer; }
+    .ns-scope input { width: 18px; height: 18px; accent-color: var(--pro-bleu); }
+    .ns-scope input:disabled + span { color: var(--pro-texte-faible); }
+    .ns-opgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(10rem, 1fr)); gap: 0.75rem; margin-top: 0.75rem; }
+    .ns-opgrid .ns-wide { grid-column: 1 / -1; }
+    .ns-opgrid [hidden] { display: none !important; }
+    .ns-inds { display: flex; gap: 0.35rem; }
+    .ns-inds .pro-input { width: 3rem; text-align: center; }
+    .ns-preview { margin-top: 1rem; border: 1px solid var(--pro-bleu-bord); background: #fff; padding: 0.9rem 1rem; }
+    .ns-preview__sum { margin: 0 0 0.6rem; font-size: 0.9rem; }
+    .ns-preview__actions { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 0.75rem; }
+    .ns-diffs { display: grid; gap: 0.5rem; max-height: 26rem; overflow: auto; }
+    .ns-diff { border: 1px solid var(--pro-filet); padding: 0.4rem 0.6rem; font: 0.72rem/1.45 var(--pro-font-mono); }
+    .ns-diff__id { font-weight: 700; color: var(--pro-bleu); margin-bottom: 0.2rem; font-family: var(--pro-font-body); }
+    .ns-del { color: var(--pro-carmin-fonce); background: var(--pro-ko-fond); padding: 0 0.3rem; white-space: pre-wrap; word-break: break-word; }
+    .ns-del::before { content: "− "; }
+    .ns-add { color: var(--pro-ok-encre); background: var(--pro-ok-fond); padding: 0 0.3rem; white-space: pre-wrap; word-break: break-word; }
+    .ns-add::before { content: "+ "; }
+    .ns-warn-text { color: var(--pro-dec-braderie-ink); }
+    .ns-hist { margin: 0; padding-left: 1.2rem; display: grid; gap: 0.4rem; font-size: 0.8rem; }
+    .ns-hist li { display: flex; justify-content: space-between; gap: 0.5rem; align-items: center; }
+    .ns-examples { font-size: 0.8rem; }
+    .ns-examples dt { font-weight: 700; margin-top: 0.6rem; color: var(--pro-texte); }
+    .ns-examples dd { margin: 0.15rem 0 0; color: var(--pro-texte-doux); }
+    .ns-examples code { font-family: var(--pro-font-mono); font-size: 0.72rem; background: var(--pro-papier); padding: 0 0.25rem; }
+
+    /* Envoi */
+    .ns-steps { margin: 0; padding-left: 1.3rem; display: grid; gap: 0.4rem; font-size: 0.85rem; }
+    .ns-big { font: 700 2rem var(--pro-font-display); color: var(--pro-bleu); line-height: 1; }
+    .ns-note { display: flex; gap: 0.4rem; align-items: flex-start; margin: 0.5rem 0 0; font-size: 0.78rem; }
+    .ns-note:empty { display: none; }
+    #ns-exp-blocked { color: var(--pro-carmin-fonce); }
+    #ns-exp-untested { color: var(--pro-dec-braderie-ink); }
+    .ns-file { display: inline-flex; align-items: center; gap: 0.5rem; }
+    .ns-file input { position: absolute; width: 1px; height: 1px; opacity: 0; }
+    .ns-file input:focus-visible + span { outline: 2px solid var(--pro-carmin); outline-offset: 2px; }
+    .ns-report { margin-top: 0.8rem; font-size: 0.85rem; }
+  </style>
+  <!-- Publication en iframe -->
+  <script src="js/parent-page-height.js"></script>
+  <!-- Kit commun des outils pro -->
+  <script src="js/admin-ui.js"></script>
+</head>
+<body class="pro">
+
+<a class="pro-sr" href="#contenu">Aller au contenu</a>
+
+<header class="pro-head">
+  <div class="pro-head__inner">
+    <div class="pro-head__title">
+      <p class="pro-crumb"><a href="admin.html">Espace professionnel</a> › Catalogue</p>
+      <h1 class="pro-head__h1">Notices pour Syracuse</h1>
+    </div>
+    <div class="pro-tabs" role="tablist" aria-label="Sections" id="ns-tabs">
+      <button type="button" class="pro-tab" role="tab" data-tab="notices" aria-controls="panel-notices" aria-selected="true">Notices</button>
+      <button type="button" class="pro-tab" role="tab" data-tab="lot" aria-controls="panel-lot" aria-selected="false">Modifier en lot <span class="pro-tab__count" id="ns-tab-sel" hidden>0</span></button>
+      <button type="button" class="pro-tab" role="tab" data-tab="envoi" aria-controls="panel-envoi" aria-selected="false">Envoyer à Syracuse</button>
+      <button type="button" class="pro-tab" role="tab" data-tab="sauvegarde" aria-controls="panel-sauvegarde" aria-selected="false">Sauvegarde</button>
+    </div>
+    <div class="pro-head__actions">
+      <span class="pro-sync pro-sync--wait" id="ns-save" role="status" title="Le travail est enregistré dans ce navigateur uniquement"><span class="pro-sync__dot" aria-hidden="true"></span><span id="ns-save-text">Chargement…</span></span>
+      <a class="pro-btn pro-btn--ghost" href="admin.html">← Espace pro</a>
+      <button type="button" class="pro-btn pro-btn--ghost" id="ns-logout">Déconnexion</button>
+    </div>
+  </div>
+</header>
+
+<main id="contenu" class="pro-main pro-wrap">
+
+  <!-- ══ Notices ══════════════════════════════════════════════════════ -->
+  <section id="panel-notices">
+    <div class="pro-section">
+      <div class="pro-kpis" id="ns-kpis">
+        <div class="pro-kpi pro-kpi--hero" aria-busy="true"><div class="pro-skeleton" style="height:3rem;width:50%;background:rgba(255,255,255,.2)"></div></div>
+        <div class="pro-kpi" aria-busy="true"><div class="pro-skeleton" style="height:2rem;width:50%"></div></div>
+        <div class="pro-kpi" aria-busy="true"><div class="pro-skeleton" style="height:2rem;width:50%"></div></div>
+        <div class="pro-kpi" aria-busy="true"><div class="pro-skeleton" style="height:2rem;width:50%"></div></div>
+        <div class="pro-kpi" aria-busy="true"><div class="pro-skeleton" style="height:2rem;width:50%"></div></div>
+      </div>
+      <p class="pro-hint" id="ns-source"></p>
+    </div>
+
+    <div id="ns-list" class="pro-section" style="padding-top:1rem">
+      <div class="pro-toolbar">
+        <div class="pro-search">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14z M21 21l-5-5"/></svg>
+          <input type="search" id="ns-q" class="pro-input" placeholder="N° de notice, code-barre, titre, auteur, cote…" aria-label="Rechercher">
+        </div>
+        <div class="pro-toolbar__filters">
+          <select class="pro-input" id="ns-f-fonds" aria-label="Fonds"><option value="">Tous les fonds</option></select>
+          <select class="pro-input" id="ns-f-type" aria-label="Type de notice"><option value="">Tous les types</option></select>
+          <select class="pro-input" id="ns-f-st" aria-label="Statut"><option value="">Tous les statuts</option></select>
+          <select class="pro-input" id="ns-f-ctrl" aria-label="Contrôles"><option value="">Tous les contrôles</option></select>
+          <button type="button" class="pro-btn pro-btn--ghost pro-btn--sm" id="ns-reset-filters">Effacer les filtres</button>
+        </div>
+      </div>
+
+      <div class="ns-selbar" id="ns-selbar" hidden>
+        <strong id="ns-sel-count">Aucune notice cochée</strong>
+        <button type="button" class="pro-btn pro-btn--ghost pro-btn--sm" id="ns-sel-all">Cocher les notices filtrées</button>
+        <button type="button" class="pro-btn pro-btn--ghost pro-btn--sm" id="ns-sel-none" disabled>Tout décocher</button>
+        <button type="button" class="pro-btn pro-btn--primary pro-btn--sm" id="ns-sel-batch" disabled>Modifier les notices cochées…</button>
+        <span class="pro-muted" id="ns-count" style="margin-left:auto"></span>
+      </div>
+      <div class="pro-table-wrap pro-card">
+        <table class="pro-table" id="ns-table" aria-label="Notices à envoyer dans Syracuse">
+          <thead>
+            <tr>
+              <th class="ns-cb"><input type="checkbox" id="ns-cb-page" aria-label="Cocher toute la page"></th>
+              <th data-sort="id" aria-sort="ascending"><button class="pro-sortbtn">N° notice</button></th>
+              <th data-sort="barcode" aria-sort="none"><button class="pro-sortbtn">Code-barre</button></th>
+              <th data-sort="type" aria-sort="none"><button class="pro-sortbtn">Type</button></th>
+              <th data-sort="titre" aria-sort="none"><button class="pro-sortbtn">Titre</button></th>
+              <th data-sort="auteur" aria-sort="none"><button class="pro-sortbtn">Auteur</button></th>
+              <th data-sort="cote" aria-sort="none"><button class="pro-sortbtn">995 · cote</button></th>
+              <th data-sort="st" aria-sort="none"><button class="pro-sortbtn">Statut</button></th>
+              <th data-sort="ctrl" aria-sort="none"><button class="pro-sortbtn">Contrôle</button></th>
+            </tr>
+          </thead>
+          <tbody id="ns-tbody">
+            <tr><td colspan="9" style="padding:2rem;text-align:center;color:var(--pro-texte-doux)">Chargement des notices…</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="pro-pager">
+        <span class="pro-pager__info" id="pag-info"></span>
+        <select class="pro-input" id="ns-perpage" aria-label="Notices par page" style="min-height:36px;width:auto">
+          <option value="25">25 / page</option>
+          <option value="50" selected>50 / page</option>
+          <option value="100">100 / page</option>
+          <option value="200">200 / page</option>
+        </select>
+        <div class="pro-pager__nav" id="pag-controls"></div>
+      </div>
+      <p class="pro-hint">⚑ = type de notice jamais testé à l'import. Cliquez sur une ligne pour ouvrir la notice.</p>
+    </div>
+
+    <!-- Éditeur d'une notice -->
+    <div id="ns-editor" class="pro-section" style="padding-top:1rem" hidden>
+      <div class="ns-ed-bar">
+        <button type="button" class="pro-btn pro-btn--ghost pro-btn--sm" id="ns-ed-back">← Liste</button>
+        <h2 id="ns-ed-title">—</h2>
+        <span id="ns-ed-status"></span>
+        <span class="ns-dirty" id="ns-ed-dirty" hidden>Modifications non enregistrées</span>
+        <span class="ns-spacer"></span>
+        <span class="pro-muted" id="ns-ed-pos" style="font-size:.8rem"></span>
+        <button type="button" class="pro-btn pro-btn--ghost pro-btn--sm" id="ns-ed-prev">‹ Précédente</button>
+        <button type="button" class="pro-btn pro-btn--ghost pro-btn--sm" id="ns-ed-next">Suivante ›</button>
+        <button type="button" class="pro-btn pro-btn--ghost pro-btn--sm" id="ns-ed-cancel">Annuler</button>
+        <button type="button" class="pro-btn pro-btn--primary pro-btn--sm" id="ns-ed-save" disabled>Enregistrer <span class="pro-kbd" style="margin-left:.3rem">Ctrl+S</span></button>
+      </div>
+      <p class="ns-lock" id="ns-ed-lock" hidden><strong>Notice déjà dans Syracuse.</strong> Le n° de notice, le type et l'exemplaire (995) sont verrouillés : un import ne les change plus. Le reste se modifie librement et part dans le prochain fichier « mise à jour ».</p>
+      <div class="ns-ed-grid">
+        <div id="ns-ed-fields"></div>
+        <aside class="ns-aside">
+          <div class="pro-card pro-card--pad">
+            <p class="pro-label">Contrôles</p>
+            <div id="ns-ed-issues"></div>
+          </div>
+          <div class="pro-card pro-card--pad">
+            <p class="pro-label">Registre d'origine</p>
+            <div id="ns-ed-info"></div>
+          </div>
+          <div class="pro-card pro-card--pad ns-ed-actions">
+            <p class="pro-label">Actions</p>
+            <button type="button" class="pro-btn pro-btn--secondary pro-btn--sm" id="ns-ed-dup">Dupliquer en nouvelle notice</button>
+            <button type="button" class="pro-btn pro-btn--secondary pro-btn--sm" id="ns-ed-exclude">Écarter de l'envoi</button>
+            <button type="button" class="pro-btn pro-btn--ghost pro-btn--sm" id="ns-ed-reset" hidden>Revenir à la notice d'origine</button>
+            <button type="button" class="pro-btn pro-btn--danger pro-btn--sm" id="ns-ed-delete" hidden>Supprimer cette notice</button>
+            <button type="button" class="pro-btn pro-btn--ghost pro-btn--sm" id="ns-ed-unsend" hidden>Repasser en « À créer »…</button>
+          </div>
+          <details class="pro-card pro-card--pad" id="ns-ed-xml-details">
+            <summary class="pro-label" style="cursor:pointer">Aperçu MARC-XML</summary>
+            <pre class="ns-xml" id="ns-ed-xml"></pre>
+          </details>
+        </aside>
+      </div>
+    </div>
+  </section>
+
+  <!-- ══ Modifier en lot ══════════════════════════════════════════════ -->
+  <section id="panel-lot" hidden>
+    <div class="pro-section ns-lot-grid">
+      <div>
+        <div class="pro-card pro-card--pad">
+          <p class="pro-label">1. Notices concernées</p>
+          <div class="ns-scope">
+            <label><input type="radio" name="ns-scope" value="sel" id="ns-scope-sel"><span>Les notices cochées (<strong id="ns-scope-sel-n">0</strong>)</span></label>
+            <label><input type="radio" name="ns-scope" value="filter" id="ns-scope-filter" checked><span>Les notices du filtre actuel de la liste (<strong id="ns-scope-filter-n">0</strong>)</span></label>
+          </div>
+          <p class="pro-hint">Pour choisir les notices : filtrez ou cochez-les dans l'onglet <button type="button" class="pro-link" id="ns-go-list">Notices</button>.</p>
+        </div>
+
+        <div class="pro-card pro-card--pad" style="margin-top:.75rem" id="ns-op-form">
+          <p class="pro-label">2. Modification</p>
+          <select class="pro-input" id="ns-op" aria-label="Type de modification"></select>
+          <p class="pro-hint" id="ns-op-help"></p>
+          <div class="ns-opgrid">
+            <label class="pro-field" data-opf="tag"><span class="pro-label">Zone</span><input class="pro-input pro-mono" id="ns-op-tag" maxlength="3" placeholder="ex. 101"></label>
+            <label class="pro-field" data-opf="code"><span class="pro-label">Sous-champ $</span><input class="pro-input pro-mono" id="ns-op-code" maxlength="1" placeholder="ex. a"></label>
+            <label class="pro-field" data-opf="codeAny"><span class="pro-label">Sous-champ $ (vide = tous)</span><input class="pro-input pro-mono" id="ns-op-codeAny" maxlength="1"></label>
+            <label class="pro-field" data-opf="toTag"><span class="pro-label">Vers la zone</span><input class="pro-input pro-mono" id="ns-op-toTag" maxlength="3"></label>
+            <label class="pro-field" data-opf="toCode"><span class="pro-label">Vers le sous-champ $</span><input class="pro-input pro-mono" id="ns-op-toCode" maxlength="1"></label>
+            <label class="pro-field ns-wide" data-opf="value"><span class="pro-label">Valeur</span><input class="pro-input" id="ns-op-value" placeholder="Texte, ou variables {001} {cote} {200$a}"></label>
+            <label class="pro-field" data-opf="setMode"><span class="pro-label">Si le sous-champ existe déjà</span>
+              <select class="pro-input" id="ns-op-setMode">
+                <option value="replace">Remplacer la valeur</option>
+                <option value="ifEmpty">Ne remplir que s'il est vide</option>
+                <option value="newField">Ajouter une nouvelle zone à côté</option>
+              </select></label>
+            <div class="pro-field" data-opf="ind"><span class="pro-label">Indicateurs (zone créée)</span>
+              <span class="ns-inds"><input class="pro-input pro-mono" id="ns-op-ind1" maxlength="1" aria-label="Indicateur 1" placeholder="·"><input class="pro-input pro-mono" id="ns-op-ind2" maxlength="1" aria-label="Indicateur 2" placeholder="·"></span></div>
+            <label class="pro-field ns-wide" data-opf="find"><span class="pro-label">Rechercher</span><input class="pro-input" id="ns-op-find"></label>
+            <label class="pro-field ns-wide" data-opf="repl"><span class="pro-label">Remplacer par (vide = supprimer le texte trouvé)</span><input class="pro-input" id="ns-op-repl"></label>
+            <label class="pro-check" data-opf="caseSensitive"><input type="checkbox" id="ns-op-caseSensitive"> Respecter majuscules / minuscules</label>
+            <label class="pro-check" data-opf="regex"><input type="checkbox" id="ns-op-regex"> Expression régulière</label>
+            <label class="pro-field" data-opf="prefix"><span class="pro-label">Début à ajouter</span><input class="pro-input" id="ns-op-prefix"></label>
+            <label class="pro-field" data-opf="suffix"><span class="pro-label">Fin à ajouter</span><input class="pro-input" id="ns-op-suffix"></label>
+            <label class="pro-field ns-wide" data-opf="raw"><span class="pro-label">Sous-champs de la zone</span><input class="pro-input pro-mono" id="ns-op-raw" placeholder="$a Note : {cote} $5 591786101"></label>
+            <label class="pro-field ns-wide" data-opf="cond"><span class="pro-label">Seulement si la zone contient (facultatif)</span><input class="pro-input" id="ns-op-cond"></label>
+            <label class="pro-field ns-wide" data-opf="typeKey"><span class="pro-label">Nouveau type</span><select class="pro-input" id="ns-op-typeKey"></select></label>
+            <label class="pro-field ns-wide" data-opf="exclude"><span class="pro-label">Action</span>
+              <select class="pro-input" id="ns-op-exclude">
+                <option value="out">Écarter de l'envoi</option>
+                <option value="in">Réintégrer à l'envoi</option>
+              </select></label>
+          </div>
+          <div style="margin-top:1rem">
+            <button type="button" class="pro-btn pro-btn--primary" id="ns-preview-btn">3. Voir ce qui va changer</button>
+          </div>
+          <div class="ns-preview" id="ns-preview" hidden></div>
+        </div>
+      </div>
+
+      <aside>
+        <div class="pro-card pro-card--pad">
+          <p class="pro-label">Historique</p>
+          <div id="ns-history"></div>
+        </div>
+        <details class="pro-card pro-card--pad pro-help" style="margin-top:.75rem" open>
+          <summary class="pro-label" style="cursor:pointer">Exemples</summary>
+          <dl class="ns-examples">
+            <dt>Écrire « Ms » partout (au lieu de « MS »)</dt>
+            <dd>Rechercher et remplacer · zone <code>995</code> · $ <code>k</code> · rechercher <code>^MS</code> · remplacer par <code>Ms</code> · cocher « Respecter majuscules / minuscules » et « Expression régulière ». Même chose en <code>300</code> $ <code>a</code>.</dd>
+            <dt>Vérifier les langues devinées</dt>
+            <dd>Filtrez sur le contrôle « Langue devinée » et un type ou un mot du titre (« Biblia », « LAS »…), parcourez la liste, puis « Marquer la langue devinée comme vérifiée ». Une langue fausse : Remplir · zone <code>101</code> · $ <code>a</code> · valeur <code>lat</code> (indicateurs <code>0</code> et vide).</dd>
+            <dt>Relier les parties d'un même volume</dt>
+            <dd>Filtrez sur le contrôle « Cote partagée, sans lien 481/482 », puis Lier les parties de même cote : 481 sur la première pièce, 482 sur les suivantes.</dd>
+            <dt>Passer des images en cartes</dt>
+            <dd>Filtrez sur le type Image fixe et cherchez « carte », puis Changer le type → Carte.</dd>
+            <dt>Ajouter une note reprenant la cote</dt>
+            <dd>Ajouter une zone · <code>316</code> · <code>$a Code-barre fictif {995$f} $5 591786101</code>.</dd>
+          </dl>
+        </details>
+      </aside>
+    </div>
+  </section>
+
+  <!-- ══ Envoyer à Syracuse ═══════════════════════════════════════════ -->
+  <section id="panel-envoi" hidden>
+    <div class="pro-section">
+      <div class="pro-card pro-card--pad">
+        <p class="pro-label">Méthode qui fonctionne (essais du 22-23/10/2026)</p>
+        <ol class="ns-steps">
+          <li>Exportez un fichier ci-dessous.</li>
+          <li>Dans Syracuse : <strong>filtre d'import complet</strong>, traitement <strong>GENERIQUE#RECO995_IMP</strong> — toujours celui-là, un autre traitement ne retrouve pas les notices déjà créées.</li>
+          <li>Déposez ici le rapport d'import (le .zip tel quel, ou le .log) : les notices confirmées passent « Dans Syracuse ».</li>
+        </ol>
+        <p class="pro-hint">Créer une notice avec son exemplaire (995) ne marche qu'une fois : ensuite, une mise à jour se fait sans 995, sinon Syracuse refuse la notice (« code-barre déjà attribué »). Le type de notice ne change plus après la création.</p>
+      </div>
+
+      <div class="pro-row" style="margin-top:.75rem;align-items:center">
+        <label class="pro-field" style="max-width:24rem"><span class="pro-label">Notices à prendre en compte</span>
+          <select class="pro-input" id="ns-exp-scope">
+            <option value="all">Toutes les notices</option>
+            <option value="filter">Le filtre actuel de la liste</option>
+            <option value="sel">Les notices cochées</option>
+          </select></label>
+      </div>
+
+      <div class="pro-grid" style="margin-top:.75rem">
+        <div class="pro-card pro-card--pad">
+          <p class="pro-label">Créer dans Syracuse</p>
+          <p><span class="ns-big" id="ns-exp-create-n">0</span> notice(s) « À créer », avec leur exemplaire (995).</p>
+          <p class="ns-note" id="ns-exp-blocked"></p>
+          <p class="ns-note" id="ns-exp-untested"></p>
+          <p class="ns-note" id="ns-exp-links"></p>
+          <button type="button" class="pro-btn pro-btn--primary" id="ns-exp-create" style="margin-top:.6rem">Télécharger le fichier de création</button>
+        </div>
+        <div class="pro-card pro-card--pad">
+          <p class="pro-label">Mettre à jour dans Syracuse</p>
+          <p><span class="ns-big" id="ns-exp-update-n">0</span> notice(s) déjà créée(s) et modifiée(s) depuis, sans le 995, avec les liens 481/482.</p>
+          <p class="ns-note" id="ns-exp-waiting"></p>
+          <button type="button" class="pro-btn pro-btn--primary" id="ns-exp-update" style="margin-top:.6rem">Télécharger le fichier de mise à jour</button>
+        </div>
+      </div>
+
+      <div class="pro-card pro-card--pad" style="margin-top:.75rem">
+        <p class="pro-label">Rapport d'import Syracuse</p>
+        <p class="pro-hint" id="ns-last-export"></p>
+        <div class="pro-row" style="align-items:center;margin-top:.5rem">
+          <label class="ns-file"><input type="file" id="ns-report-file" accept=".zip,.log,.txt"><span class="pro-btn pro-btn--primary">Déposer le rapport (.zip ou .log)</span></label>
+          <button type="button" class="pro-btn pro-btn--ghost pro-btn--sm" id="ns-mark-sent" disabled>Marquer le dernier fichier comme importé, sans rapport…</button>
+        </div>
+        <div class="ns-report" id="ns-report" hidden></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ══ Sauvegarde ═══════════════════════════════════════════════════ -->
+  <section id="panel-sauvegarde" hidden>
+    <div class="pro-section">
+      <div class="pro-grid">
+        <div class="pro-card pro-card--pad">
+          <p class="pro-label">Travail enregistré dans ce navigateur</p>
+          <div id="ns-backup-info"></div>
+          <p class="pro-hint">Les modifications et les statuts d'envoi ne sont enregistrés que sur ce poste, dans ce navigateur. Vider les données du navigateur les efface : téléchargez une sauvegarde après chaque séance, et surtout après chaque import dans Syracuse.</p>
+        </div>
+        <div class="pro-card pro-card--pad">
+          <p class="pro-label">Fichier de sauvegarde</p>
+          <div class="pro-row" style="align-items:center">
+            <button type="button" class="pro-btn pro-btn--primary" id="ns-backup-export">Télécharger une sauvegarde</button>
+            <label class="ns-file" id="ns-backup-import-label"><input type="file" id="ns-backup-file" accept=".json"><span class="pro-btn pro-btn--secondary">Restaurer une sauvegarde…</span></label>
+          </div>
+          <p class="pro-hint">Restaurer remplace tout le travail de ce poste. Sert aussi à reprendre le travail sur un autre ordinateur.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+</main>
+
+<script src="js/notices-syracuse.js"></script>
+</body>
+</html>

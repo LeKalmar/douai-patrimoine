@@ -16,6 +16,9 @@
     "build:desherbage": "node scripts/build-desherbage.mjs",
     "update:bib": "node scripts/build-magasins.mjs && node scripts/build-cotes-numeriques.mjs && node scripts/build-desherbage.mjs",
     "build:non-catalogues": "node scripts/build-non-catalogues.mjs",
+    "build:arca": "node scripts/build-arca.mjs",
+    "build:manuscrits-ead": "node scripts/build-manuscrits-ead.mjs",
+    "build:notices-syracuse": "node scripts/build-notices-syracuse.mjs",
     "build:registres": "node scripts/build-registres.mjs",
     "build:fonds-complementaires": "node scripts/build-fonds-complementaires.mjs",
     "build:manifest-presse": "node scripts/build-manifest-presse.mjs",
@@ -28,6 +31,7 @@
     "test:r2": "node scripts/test-r2.mjs",
     "sync:syracuse": "node scripts/run-syracuse-sync.mjs",
     "backfill:reliure": "node scripts/backfill-reliure.mjs",
-    "import:couvertures": "node scripts/import-couvertures.mjs"
+    "import:couvertures": "node scripts/import-couvertures.mjs",
+    "i18n:extract": "node scripts/i18n-extract.mjs"
   }
 }

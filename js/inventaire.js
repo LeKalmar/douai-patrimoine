@@ -1245,6 +1245,18 @@ function buildExpandedContent(rec, lienNum) {
   const presseCalendar = buildPresseCalendar(rec, titre);
   if (presseCalendar) infoCol.appendChild(presseCalendar);
 
+  // Manuscrit numérisé par l'IRHT dans ARCA (rec._arca, posé par
+  // js/inventaire-page.js depuis data/arca-douai.json) : un lien par notice
+  // ARCA (plusieurs quand le manuscrit a plusieurs tomes numérisés).
+  const arcaBlock = buildArcaLinks(rec);
+  if (arcaBlock) infoCol.appendChild(arcaBlock);
+
+  // Ouvrage composé de plusieurs pièces reliées à la suite (481/482,
+  // lignes du registre de même cote, sous-notices EAD) : description
+  // matérielle du volume puis liste des pièces dans l'ordre du volume.
+  const volumeBlock = buildVolumeBlock(rec);
+  if (volumeBlock) infoCol.appendChild(volumeBlock);
+
   // Bouton visionneuse — conditionné par la colonne "num" (notices Syracuse
   // avec un dossier dans le manifeste) ou par "_lienNumerise" (exemplaire
   // lié manuellement depuis exemplarisation.html à une image R2 précise —
@@ -1286,6 +1298,161 @@ function buildExpandedContent(rec, lienNum) {
   if (coteVal || barcode) wrap.appendChild(pills);
 
   return wrap;
+}
+
+// ══════════════════════════════════════════
+//  Volumes composés de plusieurs pièces
+// ══════════════════════════════════════════
+// rec._pieces (js/inventaire-page.js, groupVolumes()) : pièces issues des
+// notices regroupées — {titre, auteur, cote, date, folio}.
+// rec._ead (data/manuscrits-ead.json) : description du CCFr, avec ses
+// pièces {ref, titre, folio, date, etendue, note, parties|nbParties}.
+// Les pièces EAD priment dès qu'il y en a au moins deux (plus complètes).
+const VOLUME_PIECES_VISIBLE = 25;
+
+function volumePieces(rec) {
+  const ead = rec._ead && Array.isArray(rec._ead.parties) ? rec._ead.parties : [];
+  if (ead.length >= 2) return { source: 'ead', list: ead };
+  const own = Array.isArray(rec._pieces) ? rec._pieces : [];
+  if (own.length >= 2) return { source: rec._piecesSource || 'registre', list: own };
+  if (ead.length) return { source: 'ead', list: ead };
+  return null;
+}
+function volumePieceCount(rec) {
+  const v = volumePieces(rec);
+  return v ? v.list.length : 0;
+}
+
+function pieceItem(p, source, depth) {
+  const li = document.createElement('li');
+  li.className = 'inv-piece';
+  const ref = source === 'ead'
+    ? (p.ref || '').replace(/^Ms\s+\S+\s+(?=f\.)/i, '')     // « Ms 1063-1 f.3v » → « f.3v »
+    : [p.cote, p.folio].filter(Boolean).join(' · ');
+  // Sous-notice du CGM déjà numérotée (« 2° (Fol. 134 v°) ») : pas de compteur en plus.
+  if (/^\d+\s*°/.test(ref)) li.classList.add('inv-piece--numbered');
+  const meta = source === 'ead'
+    ? [p.date, p.etendue].filter(Boolean).join(' · ')
+    : [p.auteur, p.date ? formatPublicationDate(p.date) : ''].filter(Boolean).join(' · ');
+  li.innerHTML =
+    (ref ? `<span class="inv-piece-ref">${esc(ref)}</span>` : '') +
+    `<span class="inv-piece-title">${esc(p.titre || (p.note ? truncate(p.note, 160) : '(sans titre)'))}</span>` +
+    (meta ? `<span class="inv-piece-meta">${esc(meta)}</span>` : '') +
+    (p.titre && p.note ? `<span class="inv-piece-note">${esc(p.note)}</span>` : '') +
+    (p.nbParties ? `<span class="inv-piece-meta">${p.nbParties} pièce${p.nbParties > 1 ? 's' : ''}</span>` : '');
+  if (Array.isArray(p.parties) && p.parties.length && depth < 2) {
+    li.appendChild(pieceList(p.parties, source, depth + 1));
+  }
+  return li;
+}
+
+function pieceList(list, source, depth) {
+  const ol = document.createElement('ol');
+  ol.className = 'inv-pieces' + (depth ? ' inv-pieces--sub' : '');
+  const limit = depth ? 12 : VOLUME_PIECES_VISIBLE;
+  list.slice(0, limit).forEach(p => ol.appendChild(pieceItem(p, source, depth)));
+  if (list.length > limit) {
+    const more = document.createElement('li');
+    more.className = 'inv-pieces-more';
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.textContent = `Afficher les ${list.length - limit} pièces suivantes`;
+    btn.addEventListener('click', e => {
+      e.stopPropagation();
+      more.remove();
+      list.slice(limit).forEach(p => ol.appendChild(pieceItem(p, source, depth)));
+    });
+    more.appendChild(btn);
+    ol.appendChild(more);
+  }
+  return ol;
+}
+
+function buildVolumeBlock(rec) {
+  const ead = rec._ead || null;
+  const pieces = volumePieces(rec);
+  if (!ead && !pieces) return null;
+  const box = document.createElement('section');
+  box.className = 'inv-volume';
+
+  if (ead) {
+    const desc = [
+      ['Date', ead.date], ['Langue', ead.langue], ['Support', ead.support],
+      ['Étendue', ead.etendue], ['Dimensions', ead.dimensions],
+      ['Reliure', ead.reliure], ['Provenance', ead.provenance],
+      ['Ancienne cote', ead.ancienneCote],
+    ].filter(([, v]) => v);
+    if (desc.length) {
+      const dl = document.createElement('dl');
+      dl.className = 'inv-volume-desc';
+      dl.innerHTML = desc.map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join('');
+      box.appendChild(dl);
+    }
+    if (ead.note) {
+      const p = document.createElement('p');
+      p.className = 'inv-volume-note';
+      p.textContent = ead.note;
+      box.appendChild(p);
+    }
+  }
+
+  if (pieces && pieces.list.length) {
+    const head = document.createElement('h4');
+    head.className = 'inv-volume-title';
+    const n = pieces.list.length;
+    // Ensemble de plusieurs volumes (ex. Ms 1063, 14 albums) : chaque
+    // élément a lui-même ses pièces.
+    const sousVolumes = pieces.source === 'ead' && n > 1
+      && pieces.list.every(p => (p.parties && p.parties.length) || p.nbParties);
+    head.textContent = pieces.source === 'reliure'
+      ? `Reliés dans ce volume — ${n} pièces, dans l'ordre`
+      : sousVolumes ? `Contenu — ${n} volumes`
+      : (n > 1 ? `Contenu du volume — ${n} pièces, dans l'ordre` : 'Contenu du volume');
+    box.appendChild(head);
+    box.appendChild(pieceList(pieces.list, pieces.source === 'ead' ? 'ead' : 'notice', 0));
+  }
+
+  if (ead && ead.source) {
+    const src = document.createElement('p');
+    src.className = 'inv-volume-source';
+    src.textContent = `Description : ${ead.source}${ead.tome ? ` (${ead.tome})` : ''}, via le Catalogue collectif de France.`;
+    box.appendChild(src);
+  }
+  return box;
+}
+
+// Libellés du type de numérisation ARCA (fin du label du manifeste IIIF,
+// « France, Douai, fonds principal, 0006 (décor) »).
+const ARCA_NUMERISATION = {
+  'intégral': 'numérisation intégrale',
+  'partiel': 'numérisation partielle',
+  'décor': 'pages décorées (enluminures, initiales)',
+};
+
+function buildArcaLinks(rec) {
+  const list = Array.isArray(rec._arca) ? rec._arca : [];
+  if (!list.length) return null;
+  const box = document.createElement('div');
+  box.className = 'inv-ext-links';
+  const head = document.createElement('p');
+  head.className = 'inv-ext-links-title';
+  head.textContent = 'Numérisé par l’IRHT — bibliothèque numérique ARCA';
+  box.appendChild(head);
+  list.forEach(it => {
+    const a = document.createElement('a');
+    a.className = 'inv-expanded-link inv-expanded-link--ext';
+    a.href = it.arca;
+    a.target = '_blank';
+    a.rel = 'noopener';
+    const tome = it.tome ? ` (tome ${it.tome})` : '';
+    const genre = ARCA_NUMERISATION[it.numerisation] || it.numerisation || '';
+    a.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="14" height="14" aria-hidden="true"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>`
+      + ` Voir sur ARCA${esc(tome)}`
+      + (genre ? ` <span class="inv-ext-links-kind">· ${esc(genre)}</span>` : '')
+      + '<span class="visually-hidden"> (nouvel onglet)</span>';
+    box.appendChild(a);
+  });
+  return box;
 }
 
 /**

@@ -17,12 +17,20 @@
        Chargé sans « defer » : il pose la classe .rp-embedded avant le premier
        rendu. Voir js/parent-page-height.js. -->
   <script src="js/parent-page-height.js"></script>
+  <!-- Traduction de l'interface (FR/EN), voir js/i18n.js. Sans defer. -->
+  <script src="js/i18n.js"></script>
 </head>
 <body>
 
 <a href="#main" class="skip-nav">Aller au contenu</a>
 
 <main id="main" tabindex="-1">
+
+  <!-- ============ LANGUE (js/i18n.js) ============ -->
+  <div class="rp-langbar" translate="no" role="group" aria-label="Langue / Language">
+    <button type="button" class="rp-lang-btn" data-rp-lang="fr" lang="fr" aria-pressed="true">FR</button>
+    <button type="button" class="rp-lang-btn" data-rp-lang="en" lang="en" aria-pressed="false">EN</button>
+  </div>
 
   <!-- ============ HERO ============ -->
   <section class="rp-hero">
@@ -52,11 +60,62 @@
     </div>
   </section>
 
-  <!-- ============ EXPOSITION EN COURS ============ -->
-  <section class="rp-expo" aria-label="Exposition en cours">
-    <p class="rp-expo-eyebrow">Exposition en cours</p>
-    <h2 class="rp-expo-title">500 ans d'histoire des métiers du livre à Douai</h2>
-    <a href="histoire-du-livre.html" class="rp-expo-cta">Visiter →</a>
+  <!-- ============ ACTUALITÉ DU PATRIMOINE (carrousel) ============ -->
+  <!-- Trois diapositives empilées dans la même case de grille (la hauteur du
+       bandeau = la plus haute, rien ne saute en changeant de diapositive —
+       important en iframe, voir js/parent-page-height.js). « Un trésor au
+       hasard » vient de data/arca-douai.json, « Flash patrimoine » de
+       data/flash-patrimoine.json (à tenir à jour à la main) ; une
+       diapositive sans données est retirée. Script en bas de page. -->
+  <section class="rp-expo" id="rp-carousel" aria-roledescription="carrousel" aria-label="Actualité du patrimoine">
+    <div class="rp-carousel-track" id="rp-carousel-track" aria-live="off">
+
+      <article class="rp-slide is-active" aria-roledescription="diapositive" aria-label="Exposition en cours">
+        <span class="rp-slide-media" aria-hidden="true"><img src="images/expo-histoire-livre.jpg" alt=""></span>
+        <div class="rp-slide-body">
+          <p class="rp-expo-eyebrow">Exposition en cours</p>
+          <h2 class="rp-expo-title">500 ans d'histoire des métiers du livre à Douai</h2>
+          <p class="rp-slide-meta">Exposition cartographique interactive · en ligne</p>
+        </div>
+        <div class="rp-slide-actions">
+          <a href="histoire-du-livre.html" class="rp-expo-cta">Visiter →</a>
+        </div>
+      </article>
+
+      <article class="rp-slide" id="rp-slide-tresor" aria-roledescription="diapositive" aria-label="Un trésor de nos collections, tiré au hasard" hidden>
+        <span class="rp-slide-media rp-slide-media--doc" aria-hidden="true"><img id="tresor-img" alt=""></span>
+        <div class="rp-slide-body">
+          <p class="rp-expo-eyebrow">Un trésor de nos collections, tiré au hasard</p>
+          <h2 class="rp-expo-title" id="tresor-titre" translate="no"></h2>
+          <p class="rp-slide-meta" id="tresor-meta"></p>
+        </div>
+        <div class="rp-slide-actions">
+          <a class="rp-expo-cta" id="tresor-lien" href="inventaire.html">Voir la notice →</a>
+          <button type="button" class="rp-slide-reroll" id="tresor-autre">↻ Un autre</button>
+        </div>
+      </article>
+
+      <article class="rp-slide" id="rp-slide-flash" aria-roledescription="diapositive" aria-label="Prochain Flash patrimoine" hidden>
+        <span class="rp-slide-media" aria-hidden="true"><img id="flash-img" alt=""></span>
+        <div class="rp-slide-body">
+          <p class="rp-expo-eyebrow">Prochain Flash patrimoine</p>
+          <h2 class="rp-expo-title" id="flash-titre" translate="no"></h2>
+          <p class="rp-slide-meta" id="flash-meta"></p>
+        </div>
+        <div class="rp-slide-actions">
+          <p class="rp-slide-date" id="flash-date"></p>
+          <a class="rp-expo-cta" id="flash-lien" hidden>En savoir plus →</a>
+        </div>
+      </article>
+
+    </div>
+
+    <div class="rp-carousel-nav" id="rp-carousel-nav" hidden>
+      <button type="button" class="rp-carousel-btn" id="rp-carousel-prev" aria-label="Diapositive précédente">‹</button>
+      <div class="rp-carousel-dots" id="rp-carousel-dots"></div>
+      <button type="button" class="rp-carousel-btn" id="rp-carousel-next" aria-label="Diapositive suivante">›</button>
+      <button type="button" class="rp-carousel-btn rp-carousel-pause" id="rp-carousel-pause" aria-label="Mettre en pause le défilement">❚❚</button>
+    </div>
   </section>
 
   <!-- ============ LES FONDS ============ -->
@@ -111,6 +170,49 @@
           <span class="rp-fonds-more">Explorer le fonds →</span>
         </span>
       </a>
+    </div>
+  </section>
+
+  <!-- ============ ILS ONT NUMÉRISÉ NOS DOCUMENTS ============ -->
+  <!-- Point d'entrée vers les numérisations hébergées par d'autres
+       institutions. Ajouter un partenaire = une nouvelle <article
+       class="rp-partner"> dans .rp-partners. Les vignettes ARCA viennent de
+       data/arca-douai.json (npm run build:arca), voir le script en bas. -->
+  <section class="rp-numerises" aria-labelledby="numerises-title">
+    <div class="rp-section-head">
+      <h2 class="rp-section-title" id="numerises-title">Ils ont numérisé nos documents</h2>
+      <span class="rp-section-rule" aria-hidden="true"></span>
+    </div>
+    <p class="rp-numerises-lead">Une partie de nos collections a été photographiée par des institutions de recherche et se consulte en ligne sur leurs sites. Chaque notice concernée de notre inventaire renvoie directement vers sa numérisation.</p>
+
+    <div class="rp-partners">
+      <article class="rp-partner">
+        <div class="rp-partner-mosaic" id="arca-mosaic" aria-hidden="true"></div>
+        <div class="rp-partner-body">
+          <p class="rp-partner-org">Institut de recherche et d'histoire des textes · CNRS</p>
+          <h3 class="rp-partner-name">ARCA, bibliothèque numérique de l'IRHT</h3>
+          <p class="rp-partner-desc">Manuscrits médiévaux de Douai, provenant pour beaucoup des abbayes d'Anchin et de Marchiennes : reproduction intégrale pour certains, pages enluminées et initiales décorées pour les autres. Images en haute définition, avec zoom, au format IIIF.</p>
+          <p class="rp-partner-stat"><strong id="arca-count">956</strong> manuscrits de Douai numérisés</p>
+          <div class="rp-partner-links">
+            <a class="rp-partner-cta" href="inventaire.html?fonds=Manuscrits&amp;numerise=1">Nos manuscrits numérisés →</a>
+            <a class="rp-partner-link" href="https://arca.irht.cnrs.fr/" target="_blank" rel="noopener">Ouvrir ARCA ↗</a>
+            <a class="rp-partner-link" href="https://iiif.biblissima.fr/collections/search?collection=Arca&amp;library=Biblioth%C3%A8que+Marceline+Desbordes-Valmore+de+Douai" target="_blank" rel="noopener">Liste complète sur Biblissima ↗</a>
+          </div>
+        </div>
+      </article>
+
+      <!-- Armarium : pas de relevé automatique (robots.txt du site l'interdit,
+           voir CLAUDE.md). Simple lien vers la page partenaire de Douai. -->
+      <article class="rp-partner rp-partner--text">
+        <div class="rp-partner-body">
+          <p class="rp-partner-org">Région Hauts-de-France</p>
+          <h3 class="rp-partner-name">Armarium, bibliothèque numérique des Hauts-de-France</h3>
+          <p class="rp-partner-desc">Le portail patrimonial régional présente des documents numérisés de nos collections aux côtés de ceux des autres bibliothèques et archives de la région.</p>
+          <div class="rp-partner-links">
+            <a class="rp-partner-link" href="https://armarium-hdf.fr/partenaire/bibliotheque-marceline-desbordes-valmore" target="_blank" rel="noopener">Nos documents sur Armarium ↗</a>
+          </div>
+        </div>
+      </article>
     </div>
   </section>
 
@@ -197,6 +299,199 @@ Promise.all([
     }
   })
   .catch(function () { /* repli : la valeur déjà présente dans le HTML */ });
+</script>
+
+<!-- ===== CARROUSEL « ACTUALITÉ DU PATRIMOINE » ===== -->
+<script>
+(function () {
+  var root = document.getElementById('rp-carousel');
+  var track = document.getElementById('rp-carousel-track');
+  var nav = document.getElementById('rp-carousel-nav');
+  var dotsBox = document.getElementById('rp-carousel-dots');
+  var pauseBtn = document.getElementById('rp-carousel-pause');
+  var DELAY = 8000;
+  var reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var current = 0, timer = null, paused = reduced, hover = false;
+
+  function slides() { return Array.prototype.filter.call(track.children, function (s) { return !s.hidden; }); }
+
+  function show(i) {
+    var list = slides();
+    if (!list.length) return;
+    current = (i + list.length) % list.length;
+    list.forEach(function (s, k) {
+      var on = k === current;
+      s.classList.toggle('is-active', on);
+      s.setAttribute('aria-hidden', on ? 'false' : 'true');
+      /* Liens et boutons des diapositives masquées hors de l'ordre de tabulation. */
+      s.querySelectorAll('a, button').forEach(function (el) { el.tabIndex = on ? 0 : -1; });
+    });
+    dotsBox.querySelectorAll('button').forEach(function (d, k) {
+      d.setAttribute('aria-current', k === current ? 'true' : 'false');
+    });
+  }
+
+  function schedule() {
+    clearTimeout(timer);
+    if (paused || hover || slides().length < 2) return;
+    timer = setTimeout(function () { show(current + 1); schedule(); }, DELAY);
+  }
+
+  function rebuildNav() {
+    var list = slides();
+    nav.hidden = list.length < 2;
+    dotsBox.innerHTML = '';
+    list.forEach(function (s, k) {
+      var b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'rp-carousel-dot';
+      b.setAttribute('aria-label', s.getAttribute('aria-label'));
+      b.addEventListener('click', function () { show(k); schedule(); });
+      dotsBox.appendChild(b);
+    });
+    show(current);
+    schedule();
+  }
+
+  function setPaused(p) {
+    paused = p;
+    pauseBtn.textContent = p ? '▶' : '❚❚';
+    pauseBtn.setAttribute('aria-label', p ? 'Reprendre le défilement' : 'Mettre en pause le défilement');
+    /* Défilement automatique : pas d'annonce (aria-live off) ; à la main : annonce. */
+    track.setAttribute('aria-live', p ? 'polite' : 'off');
+    schedule();
+  }
+
+  document.getElementById('rp-carousel-prev').addEventListener('click', function () { show(current - 1); schedule(); });
+  document.getElementById('rp-carousel-next').addEventListener('click', function () { show(current + 1); schedule(); });
+  pauseBtn.addEventListener('click', function () { setPaused(!paused); });
+  root.addEventListener('mouseenter', function () { hover = true; schedule(); });
+  root.addEventListener('mouseleave', function () { hover = false; schedule(); });
+  root.addEventListener('focusin', function () { hover = true; schedule(); });
+  root.addEventListener('focusout', function (e) { if (!root.contains(e.relatedTarget)) { hover = false; schedule(); } });
+  root.addEventListener('keydown', function (e) {
+    if (e.key === 'ArrowLeft') { show(current - 1); schedule(); }
+    else if (e.key === 'ArrowRight') { show(current + 1); schedule(); }
+  });
+  document.addEventListener('visibilitychange', function () { if (document.hidden) clearTimeout(timer); else schedule(); });
+  setPaused(paused);
+  rebuildNav();
+
+  /* ── Un trésor au hasard : manuscrits et incunables numérisés par l'IRHT
+     (data/arca-douai.json, déjà lu par la section « Ils ont numérisé nos
+     documents »). Seules les numérisations « décor » : leur vignette est une
+     page enluminée — celle d'une numérisation intégrale est la mire. Les
+     vignettes de l'inventaire (vignette/<code-barre>.jpg) n'existent que pour
+     une poignée d'exemplaires, d'où ce choix. ── */
+  var pool = [];
+  var tresorImg = document.getElementById('tresor-img');
+  function cote(it) {
+    return String(it.shelfmark || '').replace(/^Douai\.\s*Biblioth[eè]que municipale,\s*/i, '');
+  }
+  function pickTresor(tries) {
+    if (!pool.length || tries > 5) return;
+    var it = pool[Math.floor(Math.random() * pool.length)];
+    var titre = String(it.titre || '').split(' ; ')[0];
+    tresorImg.onerror = function () { pickTresor(tries + 1); };
+    tresorImg.src = it.thumbnail.replace('/full/200,/', '/full/400,/');
+    document.getElementById('tresor-titre').textContent = titre.length > 110 ? titre.slice(0, 107) + '…' : titre;
+    document.getElementById('tresor-meta').textContent = [cote(it), it.datation].filter(Boolean).join(' · ');
+    /* Manuscrit (cote « Ms N ») : la fiche de notre inventaire, que
+       inventaire.html ouvre d'après ?arca=. Incunable (cote I-INC…, que
+       l'inventaire ne rattache pas encore à ARCA) : la notice ARCA. */
+    var lien = document.getElementById('tresor-lien');
+    if (it.num) {
+      lien.href = 'inventaire.html?arca=' + encodeURIComponent(it.arca);
+      lien.removeAttribute('target'); lien.removeAttribute('rel');
+      lien.textContent = 'Voir la notice →';
+    } else {
+      lien.href = it.arca; lien.target = '_blank'; lien.rel = 'noopener';
+      lien.textContent = 'Voir sur ARCA ↗';
+    }
+  }
+  document.getElementById('tresor-autre').addEventListener('click', function () { pickTresor(0); });
+
+  fetch('data/arca-douai.json')
+    .then(function (r) { return r.ok ? r.json() : null; })
+    .then(function (d) {
+      if (!d || !Array.isArray(d.items)) return;
+      pool = d.items.filter(function (it) { return it.arca && it.thumbnail && it.titre && it.numerisation === 'décor'; });
+      if (!pool.length) return;
+      pickTresor(0);
+      document.getElementById('rp-slide-tresor').hidden = false;
+      rebuildNav();
+    })
+    .catch(function () {});
+
+  /* ── Prochain Flash patrimoine : data/flash-patrimoine.json, première
+     séance dont la date n'est pas passée (comparée au jour local). ── */
+  var MOIS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
+  var JOURS = ['dimanche', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi'];
+  fetch('data/flash-patrimoine.json', { cache: 'no-cache' })
+    .then(function (r) { return r.ok ? r.json() : null; })
+    .then(function (d) {
+      var list = (d && Array.isArray(d.flashs)) ? d.flashs : [];
+      var now = new Date();
+      var today = now.getFullYear() * 10000 + (now.getMonth() + 1) * 100 + now.getDate();
+      var next = list
+        .map(function (f) {
+          var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(f.date || ''));
+          return m && f.titre ? { f: f, y: +m[1], mo: +m[2], j: +m[3], key: +(m[1] + m[2] + m[3]) } : null;
+        })
+        .filter(function (x) { return x && x.key >= today; })
+        .sort(function (a, b) { return a.key - b.key; })[0];
+      if (!next) return;
+      var f = next.f;
+      var dt = new Date(next.y, next.mo - 1, next.j);
+      document.getElementById('flash-titre').textContent = f.titre;
+      document.getElementById('flash-date').innerHTML =
+        '<span class="rp-slide-date-day">' + next.j + '</span>' +
+        '<span class="rp-slide-date-month">' + MOIS[next.mo - 1] + ' ' + next.y + '</span>';
+      document.getElementById('flash-meta').textContent =
+        JOURS[dt.getDay()].replace(/^./, function (c) { return c.toUpperCase(); }) + ' ' + next.j + ' ' + MOIS[next.mo - 1] +
+        (f.heure ? ' · ' + f.heure : '') + ' · Réserve patrimoniale';
+      var img = document.getElementById('flash-img');
+      if (f.image) { img.src = f.image; img.onerror = function () { img.parentNode.classList.add('is-empty'); }; }
+      else img.parentNode.classList.add('is-empty');
+      var lien = document.getElementById('flash-lien');
+      if (f.lien) { lien.href = f.lien; lien.hidden = false; }
+      document.getElementById('rp-slide-flash').hidden = false;
+      rebuildNav();
+    })
+    .catch(function () {});
+})();
+</script>
+
+<!-- ===== ILS ONT NUMÉRISÉ NOS DOCUMENTS — compteur et vignettes ARCA ===== -->
+<script>
+/* data/arca-douai.json (npm run build:arca) : nombre réel de manuscrits liés
+   et trois vignettes de manuscrits numérisés intégralement (repli : les
+   premiers venus). Le HTML garde sa valeur si le fichier manque. */
+fetch('data/arca-douai.json')
+  .then(function (r) { return r.ok ? r.json() : null; })
+  .then(function (d) {
+    if (!d || !Array.isArray(d.items)) return;
+    var linked = d.items.filter(function (it) { return it.arca; });
+    if (linked.length) document.getElementById('arca-count').textContent = linked.length.toLocaleString('fr-FR');
+    /* Numérisations « décor » : la vignette est une page enluminée. Celle
+       d'une numérisation intégrale est la première image prise, la mire
+       portant la cote — sans intérêt ici. Trois choix répartis dans la
+       liste plutôt que les trois premiers manuscrits. */
+    var withThumb = linked.filter(function (it) { return it.thumbnail; });
+    var pool = withThumb.filter(function (it) { return it.numerisation === 'décor'; });
+    if (pool.length < 3) pool = withThumb;
+    var picks = [0.15, 0.5, 0.85].map(function (f) { return pool[Math.floor(f * (pool.length - 1))]; })
+      .filter(function (it, i, a) { return it && a.indexOf(it) === i; });
+    var mosaic = document.getElementById('arca-mosaic');
+    picks.forEach(function (it) {
+      var img = document.createElement('img');
+      img.alt = '';
+      img.src = it.thumbnail.replace('/full/200,/', '/full/400,/');
+      img.addEventListener('error', function () { img.remove(); });
+      mosaic.appendChild(img);
+    });
+  })
+  .catch(function () { /* repli : valeur du HTML, pas de vignettes */ });
 </script>
 
 <!-- ===== CARTE MAPLIBRE — Bibliothèque Marceline Desbordes-Valmore ===== -->

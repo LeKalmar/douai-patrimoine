@@ -513,6 +513,98 @@ html.rp-embedded .inv-detail-box { max-height: calc(100% - 2rem); }
   color: #fff;
 }
 
+/* Volume composé de plusieurs pièces — buildVolumeBlock(), js/inventaire.js. */
+.inv-volume {
+  margin-top: 0.9rem;
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--trait, #DDD8CD);
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+}
+.inv-volume-desc {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr));
+  gap: 0.45rem 1rem;
+  margin: 0;
+}
+.inv-volume-desc dt {
+  font-size: 0.66rem; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase;
+  color: var(--text-light, #6B6B7B);
+}
+.inv-volume-desc dd { margin: 0.1rem 0 0; font-size: 0.8rem; line-height: 1.45; color: var(--text, #3E3E52); }
+.inv-volume-note { margin: 0; font-size: 0.78rem; line-height: 1.55; color: var(--text, #3E3E52); }
+.inv-volume-title {
+  margin: 0.2rem 0 0;
+  font-size: 0.72rem; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase;
+  color: var(--carmin, #B4213C);
+}
+.inv-pieces {
+  margin: 0; padding: 0; list-style: none;
+  counter-reset: piece;
+  display: flex; flex-direction: column;
+}
+.inv-piece {
+  counter-increment: piece;
+  position: relative;
+  padding: 0.45rem 0 0.45rem 2rem;
+  border-bottom: 1px dotted var(--trait-fort, #D6D0C3);
+  display: flex; flex-direction: column; gap: 0.12rem;
+}
+.inv-piece::before {
+  content: counter(piece);
+  position: absolute; left: 0; top: 0.5rem;
+  width: 1.45rem; text-align: right;
+  font-family: var(--font-display, serif); font-weight: 600; font-size: 0.85rem;
+  color: var(--bleu, #2A3CD4);
+}
+.inv-piece:last-child { border-bottom: 0; }
+.inv-piece--numbered { padding-left: 0; }
+.inv-piece--numbered::before { content: none; }
+.inv-pieces--sub .inv-piece--numbered { padding-left: 0; }
+.inv-piece-ref { font-size: 0.7rem; font-weight: 600; color: var(--text-light, #6B6B7B); }
+.inv-piece-title { font-size: 0.84rem; line-height: 1.4; color: var(--encre, #2A3CD4); }
+.inv-piece-meta { font-size: 0.74rem; color: var(--text-light, #6B6B7B); }
+.inv-piece-note { font-size: 0.74rem; line-height: 1.5; color: var(--text, #3E3E52); }
+.inv-pieces--sub { margin-top: 0.3rem; counter-reset: piece; }
+.inv-pieces--sub .inv-piece { padding-left: 1.6rem; border-bottom-style: none; }
+.inv-pieces--sub .inv-piece::before { font-size: 0.75rem; width: 1.1rem; color: var(--text-light, #6B6B7B); }
+.inv-pieces-more { padding: 0.45rem 0 0 2rem; }
+.inv-pieces-more button {
+  font: inherit; font-size: 0.76rem; font-weight: 600; color: var(--carmin, #B4213C);
+  background: none; border: 0; padding: 0; cursor: pointer; text-decoration: underline;
+}
+.inv-volume-source { margin: 0; font-size: 0.7rem; color: var(--text-light, #6B6B7B); font-style: italic; }
+
+/* Liens vers une numérisation hébergée ailleurs (ARCA / IRHT) — voir
+   buildArcaLinks() dans js/inventaire.js. */
+.inv-ext-links {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.35rem;
+  margin-top: 0.75rem;
+  padding-top: 0.6rem;
+  border-top: 1px solid var(--trait, #DDD8CD);
+}
+.inv-ext-links-title {
+  margin: 0;
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--text-light, #6B6B7B);
+}
+.inv-expanded-link--ext { text-decoration: none; }
+.inv-ext-links-kind { font-weight: 400; }
+.visually-hidden {
+  position: absolute;
+  width: 1px; height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
 @media (max-width: 700px) {
   .inv-expanded-wrap {
     flex-direction: column;

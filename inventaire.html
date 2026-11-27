@@ -16,6 +16,8 @@
        Chargé sans « defer » : il pose la classe .rp-embedded avant le premier
        rendu. Voir js/parent-page-height.js. -->
   <script src="js/parent-page-height.js"></script>
+  <!-- Traduction de l'interface (FR/EN), voir js/i18n.js. Sans defer. -->
+  <script src="js/i18n.js"></script>
   <style>
     /* Mise en page propre à l'inventaire (planche 3a). Elle reste ici plutôt
        que dans style.css : seule cette page s'en sert, et le projet garde déjà
@@ -323,6 +325,11 @@
     .inv-tag-type {
       font-size: 0.68rem; font-weight: 600; letter-spacing: 0.05em; text-transform: uppercase;
       color: var(--carmin);
+    }
+    /* Volume regroupant plusieurs pièces (groupVolumes(), js/inventaire-page.js). */
+    .inv-tag-pieces {
+      font-size: 0.66rem; font-weight: 600; color: var(--bleu);
+      background: #E6E8F7; padding: 0.18rem 0.5rem; border-radius: 20px;
     }
     .inv-side {
       display: flex; flex-direction: column; align-items: flex-end; justify-content: center;

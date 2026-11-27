@@ -179,6 +179,7 @@ nosniff` et `Referrer-Policy: strict-origin-when-cross-origin`.
 | `analyse-cotes.html` | Détection des trous, doublons et disponibilités dans les cotes, à partir de `data/inventaire.json` | **Protégé** |
 | `magasins.html` | Catalogue des exemplaires des magasins 2e/5e/6e étage, adulte et jeunesse (recherche, tri, pagination), à partir de `data/magasins.json` — voir « Magasins 2e/5e/6e étage » | **Protégé** |
 | `cotes-numeriques.html` | Repérage, dans l'export complet de la bibliothèque, des exemplaires à cote numérique 5/6 chiffres (recherche, tri, export .txt des codes-barres pour ajout panier SIGB), à partir de `data/cotes-numeriques.json` — voir « Cotes numériques » | **Protégé** |
+| `notices-syracuse.html` | Préparation des notices UNIMARC à importer dans Syracuse (Manuscrits, Robaut, Objets du registre `csv/inventaire.csv`) : liste avec les champs critiques, éditeur zone par zone ($ par $), modifications en lot avec aperçu et annulation, export MARC-XML création/mise à jour, lecture du rapport d'import — voir « Notices à importer dans Syracuse » | **Protégé** |
 | `exemplarisation.html` | Création rapide d'exemplaires (titre, auteur, date, cote, code-barre, emplacement, photo — tout en un seul formulaire) sans notice bibliographique complète — voir « Exemplarisation rapide » | **Protégé** |
 | `reliures.html` | Création manuelle de groupes de documents reliés ensemble (équivalent $481/$482) et détection des groupes dont les emplacements récolés ne concordent pas — voir « Récolement en cascade des documents reliés » | **Protégé** |
 | `signaletique.html` | Panneaux A4 paysage noir et blanc à afficher à l'entrée des travées, et fiches par armoire (bois / à tiroirs) (une travée seule ou deux travées adossées avec leurs flèches), avec plages de cotes par colonne et statistiques tirées du récolement — voir « Panneaux de travées » | **Protégé** |
@@ -601,6 +602,34 @@ l'iframe, et le défilement du site hôte est hors de portée. Les en-têtes de
 tableaux collants, eux, sont dans des conteneurs à défilement interne et
 continuent de fonctionner. L'équipe utilise de toute façon l'URL Vercel
 directe pour les outils internes.
+
+## Traduction de l'interface FR/EN (2026-11-27)
+
+`js/i18n.js`, chargé dans `<head>` **sans `defer`** (juste après
+`js/parent-page-height.js`) sur les pages publiques : `index.html`,
+`inventaire.html`, `histoire-du-livre.html`, `visionneuse.html`. Le français
+des pages reste la source : **aucun balisage par élément**, le script remplace
+chaque texte (et `placeholder`/`title`/`aria-label`/`alt`, `<title>`, meta
+description) par sa traduction dans **`i18n/en.json`**, clé = texte français
+aux espaces près. Valeur vide = pas traduit, le français reste. Le contenu
+ajouté ensuite par les scripts est traduit au vol (MutationObserver) ; retour
+au français sans rechargement (textes d'origine mémorisés). Section
+`patterns` (`{"fr":"{n} résultats","en":"{n} results"}`) pour les textes
+construits avec des nombres. `translate="no"` ou `data-i18n-skip` exclut un
+élément (titres de livres, noms propres).
+
+- Bascule : tout élément `[data-rp-lang="fr|en"]` — barre `.rp-langbar` en
+  haut d'`index.html`. Choix dans `localStorage` `rp_lang`, partagé par la
+  visionneuse en iframe ; `?lang=en` le force.
+- `npm run i18n:extract` (`scripts/i18n-extract.mjs`) ajoute à `en.json` les
+  textes des pages publiques (ou des pages passées en argument), sans jamais
+  toucher une traduction existante. Les textes produits par le JavaScript ne
+  sont pas dans le HTML : ouvrir la page avec `?i18n=collect`, la parcourir,
+  puis `rpI18n.downloadMissing()` en console et
+  `npm run i18n:extract -- --merge <fichier>`.
+- Limite : un texte coupé par une balise (`Réserve<br><span>patrimoniale</span>`)
+  donne deux clés, et une même clé a une seule traduction quel que soit le
+  contexte. Les pages pro n'incluent pas le script (une ligne à ajouter).
 
 ## Flux de données
 
@@ -1775,6 +1804,250 @@ projet (`generer_manifest.html`/`js/main.js` ne le font que côté navigateur,
 via PapaParse). `csv/inventaire.csv` (24,5 Mo) reste très en-deçà de la
 limite de longueur d'une string V8 (contrairement à `xml/bib.xml`,
 plusieurs Go) : lu entièrement en mémoire, pas en flux.
+
+## Carrousel « Actualité du patrimoine » de l'accueil (2026-11-27)
+
+Le bandeau bleu sous le hero d'`index.html` (classe `.rp-expo`, ancien
+« Exposition en cours ») est un carrousel à trois diapositives empilées
+dans la même case de grille (hauteur constante, rien ne saute en iframe) :
+exposition en cours (en dur), **un trésor tiré au hasard** et **prochain
+Flash patrimoine**. Défilement auto 8 s, arrêté au survol/focus, bouton
+pause, désactivé si `prefers-reduced-motion`.
+- **Trésor au hasard** : `data/arca-douai.json`, numérisations « décor »
+  seulement (vignette = page enluminée). Les vignettes de l'inventaire
+  (`vignette/<code-barre>.jpg`) n'existent que pour ~1 % des exemplaires
+  (sondé : 2/313), d'où ce choix. Lien `inventaire.html?arca=<notice ARCA>`
+  (nouveau paramètre de `boot()`, ouvre la fiche) ; incunables sans cote Ms
+  → la notice ARCA directement.
+- **Flash patrimoine** : `data/flash-patrimoine.json`, **tenu à la main**
+  (date AAAA-MM-JJ, heure, titre, image, lien). Première séance non passée ;
+  aucune → la diapositive disparaît.
+- Le portrait de Marceline n'impose plus 32,5 rem de haut (22 rem) : il suit
+  la hauteur du texte, et le bandeau vient se coller sous les chiffres clés.
+
+## Manuscrits numérisés ailleurs : ARCA / IRHT (2026-11-27)
+
+Section **« Ils ont numérisé nos documents »** de `index.html` (entre « Les
+fonds » et les informations pratiques) : point d'entrée vers les
+numérisations hébergées par d'autres institutions, une `<article
+class="rp-partner">` par partenaire (aujourd'hui seulement ARCA, la
+bibliothèque numérique de l'IRHT-CNRS). Compteur et trois vignettes lus dans
+`data/arca-douai.json` ; bouton vers `inventaire.html?fonds=Manuscrits&numerise=1`
+(paramètre `numerise=1` ajouté pour ça dans `boot()` de `js/inventaire-page.js`,
+pris en compte seulement avec `fonds=`).
+
+**Données : `npm run build:arca`** (`scripts/build-arca.mjs`) →
+`data/arca-douai.json` (à committer). ARCA n'a pas de liste lisible par
+bibliothèque (recherche par cote en JavaScript ; ses collections IIIF
+`arca.irht.cnrs.fr/315556101/collection.json` renvoient une page anti-robot
+« sentinel-guard »). Le script lit donc l'**index IIIF de Biblissima**
+(collection Arca, bibliothèque « Marceline Desbordes-Valmore de Douai », 956
+entrées au 2026-11-27, 20 par page : `data-shelfmark`/`data-manifest`/
+`data-thumbnail`), puis **chaque manifeste** `api.irht.cnrs.fr/ark:/63955/f…/manifest.json` :
+l'ark `f…` du manifeste n'est PAS celui de la notice ARCA (404) ; la notice
+est la métadonnée « Source images » (`arca.irht.cnrs.fr/ark:/63955/md…`). Le
+type de numérisation (« intégral », « partiel », « décor » = pages
+décorées seulement) est la parenthèse finale du label du manifeste. Une
+requête par seconde ; les manifestes déjà lus sont repris du fichier
+précédent (relance rapide) ; refuse d'écrire si le relevé tombe sous 80 % du
+précédent. `--limit N` pour un essai.
+
+**Rattachement aux notices** (`arcaLinksFor()` dans `js/inventaire-page.js`) :
+par numéro de manuscrit tiré de la cote 930$g (« Ms 17 », « Ms 362 Tome I » ;
+« Ms 23-1 », partie d'un volume, est rattachée au volume 23) et tome
+(Biblissima écrit « Ms. 17 (tome XI) »). Notice avec tome → le même tome,
+sinon le volume sans tome ; notice sans tome → le volume sans tome, sinon
+tous les tomes numérisés. Pose `r._arca` (bloc « Numérisé par l'IRHT » et un
+lien « Voir sur ARCA » par entrée dans la fiche, `buildArcaLinks()` de
+`js/inventaire.js`, nouvel onglet), la vignette ARCA en `lien_num` quand la
+notice n'en a pas, et compte comme « Numérisé » dans la facette
+Numérisation. Les images restent chez l'IRHT (licence CC BY-NC) : rien n'est
+copié dans R2 ni dans la visionneuse.
+
+**Armarium** (armarium-hdf.fr, bibliothèque numérique des Hauts-de-France,
+~760 documents de Douai dont une partie reprend les images ARCA) : **pas de
+relevé automatique** — son `robots.txt` interdit tout le site aux robots
+d'Anthropic (ClaudeBot, anthropic-ai, Claude-Web) et, pour tous, `/explorer`
+et `/decouvrir-les-ressources` (vérifié le 2026-11-27). L'accueil n'a qu'un
+lien vers la page partenaire `/partenaire/bibliotheque-marceline-desbordes-valmore`.
+Pour lier les notices une à une, il faut une liste fournie par Armarium
+(cote + adresse de la notice), à dédoublonner avec ARCA par cote.
+
+## Inventaire public : une entrée par volume relié (2026-11-27)
+
+Plusieurs notices décrivent souvent les pièces d'un même volume physique.
+`groupVolumes()` (`js/inventaire-page.js`, juste avant `boot()`) n'en garde
+qu'une dans la liste — la pièce de tête, étiquetée « N pièces (reliées) » —
+et la fiche (`buildVolumeBlock()`, `js/inventaire.js`) liste les pièces dans
+l'ordre du volume. Les pièces masquées restent trouvables : leurs titres sont
+ajoutés au `_hay` de la tête. Après regroupement, `_id` est renuméroté
+(position dans le tableau final, ce que lisent `records[openDetailId]` et
+l'état persisté — avant, `_id` était posé avant le filtre « sans cote » et
+pouvait désigner une autre notice).
+
+- **Imprimés Syracuse liés par 481/482** : `_reliureOrdre` (même liste que
+  `_relies` plus le code-barre lui-même, pièce de tête d'abord), posé par
+  `buildItems()` de `scripts/lib/reserve-index.mjs`. Tête = notice la plus
+  désignée par les 482 / porteuse de 481 (départage par cote), puis ses 481
+  dans l'ordre, puis le reste par cote. `_relies` est inchangé (cascade du
+  récolement). Ajouté une première fois à `data/inventaire.json` sans refaire
+  tout le build (même export local du 2026-09-30) ; tout `npm run build`, celui
+  du déploiement Vercel compris, le recalcule.
+- **Lignes du registre de même cote** (« Ms 6 » × 3) : ordonnées par folio de
+  départ (215$a), comme dans `notices-syracuse.html`. Les tomes (« Ms 362
+  Tome I/II ») restent des entrées distinctes.
+- **EAD du CCFr** (`npm run build:manuscrits-ead`, `scripts/build-manuscrits-ead.mjs`
+  + `scripts/lib/ead.mjs`, lecteur XML maison) : sources dans `data/xml/ead/`
+  (gitignoré ; exports déposés par l'équipe le 2026-11-27 : CGM tome VI
+  « Last_publication », tome XLI, supplément, inventaire Valmore 1 à 4 ;
+  `FRCGMNOV-…-Xyu` est un inventaire vide en cours dans TAPIR), sortie
+  `data/manuscrits-ead.json` (committée, ~3,5 Mo, 1 682 volumes dont 634 à
+  plusieurs pièces). Volume = composant à cote (CGM : `notice` dont le
+  numéro donne « Ms N » ; Valmore : `unitid type="cote"`), pièces = ses
+  composants enfants sur deux niveaux (sous-notices « 2° (Fol. 134 v°) »,
+  pièces « Ms 1063-1 f.3v »). Même cote dans deux inventaires : le plus
+  détaillé gagne, l'autre complète la description (Ms 1063 : Valmore plutôt
+  que le résumé du CGM). Rattachement par `coteKey()`/`msCoteKey()` (deux
+  copies, script et page, à changer ensemble) ; une notice « Tome I » prend la
+  partie « Tome I » de la notice CGM. Les pièces EAD priment sur celles du
+  registre dès qu'il y en a deux ; la fiche affiche aussi date, langue,
+  support, étendue, dimensions, reliure, provenance et la source.
+- « Codicologie » dans la demande de l'équipe = ces descriptions pièce par
+  pièce du CGM (aucune donnée du projet ne porte ce mot).
+
+## Notices à importer dans Syracuse (`notices-syracuse.html`, 2026-10-23)
+
+Remplace le travail sur tableur (trop de colonnes) pour préparer l'import
+dans Syracuse des pièces du registre `csv/inventaire.csv` qui n'y sont pas :
+le même sous-ensemble que `data/non-catalogues.json` (995$f vide, 930$g
+renseigné) — 9 160 Manuscrits, 822 Robaut, 62 Objets, 46 sans fonds.
+
+**Règles d'import établies par essais le 2026-10-22/23** (3 manuscrits
+TESTMS…, rapports dans `data/xml/rapports syracuse/`, gitignoré) — ce sont
+elles qui justifient les verrous de la page :
+- Traitement **`GENERIQUE#RECO995_IMP`** (filtre d'import complet),
+  toujours le même : un autre traitement (`GENERIQUE#EXCEL`) ne retrouve pas
+  les notices créées par celui-ci, et n'a créé aucun exemplaire.
+- Une notice déjà créée est retrouvée par son **identifiant d'origine** (le
+  001 du fichier ; Syracuse le préfixe de `BDP` en interne), **jamais** par
+  son numéro Syracuse (`1326870` ou `ARCHI1326870` en 001 → nouvelle notice
+  créée en double). D'où un 001 définitif.
+- L'exemplaire n'est créé que par un **995** dans la notice ($k cote, $a BDP,
+  $f code-barre, $r/$o/$q vides comme dans l'export de la réserve, $u note
+  d'exemplaire). Des 915/920/921/930 placés dans une notice sont ignorés.
+  Syracuse coupe 995$k à l'espace en cote 1 / cote 2 (« Ms 24 » → Ms + 24).
+- **Mise à jour = même 001, SANS 995** : un 995 dont le code-barre existe
+  déjà fait échouer toute la notice (« La valeur … a déjà été attribuée à un
+  autre exemplaire »). Ce traitement ne sait pas modifier un exemplaire.
+- **Le type de notice est figé à la création**, d'après les positions 6-7 du
+  leader : `bi` → MANU (vérifié), `am` → LIVR. `km` (IMAG) et `em` (CART)
+  viennent des notices exportées de Syracuse ; `rm` (OBJ) est supposé (aucun
+  objet dans l'export). Ces trois-là sont signalés « jamais testé » : en créer
+  une seule et vérifier le type avant un envoi en masse.
+- Le filtre d'import partiel `PARTIEL330` n'écrase que la zone 330.
+
+**Données.** `npm run build:notices-syracuse`
+(`scripts/build-notices-syracuse.mjs`) → `data/notices-syracuse.json`
+(committé, ~7 Mo, une notice par ligne du registre — les 362 cotes à
+plusieurs lignes sont des parties d'un même volume, signalées « cote
+partagée », à trancher avant l'envoi). 001 = **`RESERVE` + 6 chiffres**
+(demande de l'équipe : identifiant commun à la réserve), attribué dans
+l'ordre fonds puis registre et **jamais réattribué** : le script relit sa
+sortie précédente et garde le 001 de chaque ligne (clé `src` = Colonne1 +
+titre). **Codes-barres fictifs à 10 chiffres** (les vrais en ont 7) :
+`99` + numéro du 001 sur 8 chiffres (RESERVE001796 → 9900001796), signalés
+en 995$u « Code-barre fictif (provisoire) — à remplacer lors de
+l'exemplarisation ». **Cotes sans espace** (demande de l'équipe : la
+réserve n'a pas de cote 2, or Syracuse coupe 995$k à l'espace) : « Ms 681 »
+→ « Ms681 », « Ms 1764-019 bis » → « Ms1764-019bis » (`splitCote()`) ; 64
+cotes du registre portent une description collée (« Ms 1829-1 LAS à… ») :
+seule la cote est gardée, le reste devient le titre (ou une note 300 si la
+ligne a déjà un titre). **Langue (101$a) devinée d'après le titre** quand
+le registre ne la donne pas (`scripts/lib/langue-titre.mjs`, 4 813 notices
+au 2026-10-23 : ~2 060 lat, ~2 730 fre, quelques eng/dut/grc…), par ordre
+de priorité : mention explicite (« en flamand », « en chinois »), écriture
+non latine, puis mots-outils et terminaisons du titre ; pas de réponse plutôt
+qu'une réponse faible ; jamais pour un objet ni un titre qui n'est que la
+cote. Limite de fond : un titre est souvent une description en français d'un
+document qui ne l'est pas (« Les psaumes » = psautier arménien). Notée dans
+`info.langueDevinee`/`langueIndice` ; la page la signale « Langue devinée
+d'après le titre, à vérifier » tant que 101$a vaut la supposition et que
+`info.langueVerifiee` n'est pas posé (bouton « Langue vérifiée », ou action
+en lot) — changer 101$a vaut vérification. Type tiré du 200$b du registre (MANU/ICO/NUMI — 3 805
+lignes du fonds Manuscrits sont des images), 700 « Nom (Prénom) » éclaté en
+$a/$b (ou $c pour une épithète, « Bède (Le vénérable) »), 210$d → 100$a
+(« [17xx] » = f17001799, calculé sur la date d'origine), 210$d écrit en
+siècles (`dateEnSiecles()` : « [8xx] » → « IXe siècle », « Xve » → « XVe
+siècle » ; « X[8xx] », sens incertain, laissé tel quel), 215$a du registre (folio de départ d'une partie)
+→ note 300, 930$e_11/12 → 610, lien Robaut → 856$u.
+
+**Travail sur ce poste uniquement** (choix de l'équipe) : IndexedDB
+`rp_notices_syracuse` — notices modifiées/créées, statuts d'envoi, dernier
+export, historique (seule la dernière modification garde son instantané, donc
+seule elle est annulable). Onglet Sauvegarde : fichier .json à télécharger
+après chaque séance et chaque import, restaurable sur un autre poste.
+
+**Page.** Onglets Notices (liste : 001, code-barre, type, titre, auteur,
+995, statut, contrôles ; recherche d'abord sur l'expression entière ;
+éditeur par bloc 0XX…9XX, chaque zone avec indicateurs et sous-champs
+réordonnables, Ctrl+S), Modifier en lot (sur les notices cochées ou le filtre
+courant : remplir/remplacer un sous-champ, rechercher-remplacer avec regex
+facultative, début/fin de texte, ajouter une zone, copier un sous-champ,
+supprimer sous-champ ou zone avec condition, changer le type, écarter de
+l'envoi ; variables {001} {cote} {200$a} ; **aperçu avant/après** puis
+application), Envoyer à Syracuse (fichier de création avec 995 pour les
+notices « À créer » sans erreur bloquante, fichier de mise à jour sans 995
+pour les notices « À mettre à jour » ; dépôt du rapport d'import, .zip tel
+quel — décompressé dans le navigateur par `DecompressionStream` — ou .log en
+Windows-1252 : les « créée/mise à jour (Id d'origine : X). Id : N » passent
+la notice « Dans Syracuse » avec son Id). Statuts : À créer → Dans Syracuse
+→ À mettre à jour (modifiée depuis l'import) ; Écartée. Une notice dans
+Syracuse a 001, type et 995 verrouillés, dans l'éditeur comme dans les
+modifications en lot ; « Repasser en À créer » existe pour une notice
+supprimée de Syracuse ou en erreur.
+
+**Liens de reliure 481/482 (même cote = parties d'un même volume).**
+Convention relevée dans l'export de la réserve (`data/xml/notices.xml` :
+83 × 481, 488 × 482) : **482** « relié à la suite de » pointe vers la
+**première pièce** du volume, **481** « aussi relié dans ce volume » vers les
+autres ; sous-champs `$3` (n° de la notice liée), `$t` (son titre), `$b`
+(son type). Première pièce = **plus petit folio de départ** (note 300
+« Emplacement dans le volume », « f. 134v. » → 134,5), pas l'ordre du
+registre : celui-ci classe les parties d'une cote par titre (Ms 6 : f. 134v,
+f. 136, f. 1 → la tête est f. 1 ; la tête change pour 218 des 362 volumes).
+Parties sans folio placées après ; volume sans aucun folio (72) : ordre du
+registre, signalé « ordre incertain ». Dans l'éditeur, le bloc 4XX affiche
+les parties du volume, la suggestion et « Ajouter les liens suggérés » ;
+chaque zone 481/482 a une liste déroulante des notices de même cote qui
+remplit `$3/$t/$b`. En lot : « Lier les parties de même cote » (et recale le
+titre des liens existants). Le contrôle « Cote partagée » ne compte que les
+notices encore sans 481/482.
+**Cotes des parties (2026-10-23, demande de l'équipe)** : un volume lié est
+renuméroté — première pièce `<cote>-1`, puis `-2`, `-3`… dans l'ordre du
+volume (`syncVolumeCotes()`) ; la cote d'origine reste dans
+`info.coteVolume`, qui sert désormais de clé de regroupement (`volKeyOf()`,
+`COTE_IDX`) puisque les 995$k ne sont plus identiques. « Valider le volume »
+(éditeur) pose les liens suggérés dans **toutes** les notices du volume, pas
+seulement celle ouverte, puis numérote (une seule étape annulable) ; l'équipe
+corrige ensuite au cas par cas avec « Retirer cette notice du volume »
+(`info.horsVolume` = cote quittée, liens dans les deux sens supprimés, cote
+d'origine reprise, autres parties renumérotées, volume relié autour d'une
+nouvelle première pièce si c'était elle qu'on retirait) ou « Remettre dans le
+volume ». Une modification manuelle d'un 481/482 renumérote aussi ; l'action
+en lot « Lier les parties » de même. Une notice déjà dans Syracuse garde sa
+cote (995 verrouillé), signalé par un message.
+**Envoi en deux temps (2026-10-23)** : Syracuse résout bien un `$3` RESERVE…
+vers son propre Id, mais si la notice visée n'existe pas encore, il crée une
+**notice provisoire de type CART** que la vraie notice ne fait ensuite que
+« mettre à jour » — type figé, donc faux (9 notices sur 38 au premier envoi,
+supprimées à la main ; une notice liée ne peut pas être supprimée tant
+qu'elle porte des 481/482, et le traitement en série « supprimer » doit viser
+la règle UNI:1 de ces notices). D'où : **le fichier de création n'emporte
+jamais de 481/482** ; le hachage d'envoi est celui de la notice sans liens,
+donc une notice liée repasse seule « À mettre à jour » après le rapport, et
+ses liens partent dans le fichier de mise à jour — retenue tant qu'un `$3`
+vise une notice pas encore dans Syracuse. Le dépôt d'un rapport signale toute
+notice jamais envoyée qui y apparaît « mise à jour » au lieu de « créée ».
 
 ## Inventaire public : modale, recherche avancée, Cartes et Périodiques (2026-09-30)
 

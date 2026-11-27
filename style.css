@@ -2344,12 +2344,32 @@ ul { list-style: none; }
 }
 .rp-nav-cta:hover { background: rgba(255,255,255,0.22); }
 
+/* ── Bascule de langue FR/EN (index.html, js/i18n.js) ─────────────────────── */
+.rp-langbar {
+  display: flex; justify-content: flex-end; gap: 0;
+  padding: 0.6rem var(--rp-gutter) 0;
+  background: var(--papier);
+}
+.rp-lang-btn {
+  min-width: 2.5rem; padding: 0.3rem 0.6rem;
+  font-family: var(--font-body); font-size: 0.75rem; font-weight: 600; letter-spacing: 0.08em;
+  border: 1px solid var(--trait-fort); background: #fff; color: var(--text-light);
+  cursor: pointer;
+  transition: border-color var(--transition), color var(--transition), background var(--transition);
+}
+.rp-lang-btn + .rp-lang-btn { border-left: none; }
+.rp-lang-btn:hover { color: var(--bleu); }
+.rp-lang-btn[aria-pressed="true"] { background: var(--bleu); border-color: var(--bleu); color: #fff; }
+.rp-lang-btn:focus-visible { outline: 2px solid var(--carmin); outline-offset: 2px; }
+
 /* ── Hero ────────────────────────────────────────────────────────────────── */
 .rp-hero {
   display: grid; grid-template-columns: 1.15fr 0.85fr; align-items: stretch;
   background: var(--papier);
 }
-.rp-hero-editorial { padding: clamp(2.5rem, 5vw, 3.5rem) var(--rp-gutter); }
+/* Bas réduit (2026-11-27) : le bandeau carrousel vient se coller sous les
+   chiffres clés. */
+.rp-hero-editorial { padding: clamp(2rem, 4vw, 2.75rem) var(--rp-gutter) clamp(1.5rem, 3vw, 1.9rem); }
 .rp-eyebrow {
   font-family: var(--font-body);
   font-size: 0.7rem; letter-spacing: 0.16em; text-transform: uppercase;
@@ -2379,7 +2399,7 @@ ul { list-style: none; }
 .rp-btn--outline:hover { background: var(--encre); color: #fff; }
 .rp-hero-stats {
   display: flex; gap: clamp(1.5rem, 4vw, 2.25rem); flex-wrap: wrap;
-  margin-top: 2.4rem; padding-top: 1.6rem; border-top: 1px solid var(--trait);
+  margin-top: 1.8rem; padding-top: 1.3rem; border-top: 1px solid var(--trait);
 }
 .rp-stat-value {
   font-family: var(--font-display); font-weight: 700;
@@ -2392,7 +2412,7 @@ ul { list-style: none; }
 
 /* Portrait : image désaturée en fond de bleu, voilée de corail vers le bas,
    plus un léger tramage horizontal — le traitement de la planche 1a. */
-.rp-hero-portrait { position: relative; background: var(--bleu); overflow: hidden; min-height: 32.5rem; }
+.rp-hero-portrait { position: relative; background: var(--bleu); overflow: hidden; min-height: 22rem; /* était 32,5rem : le portrait suit désormais la hauteur du texte */ }
 .rp-hero-portrait > span { position: absolute; inset: 0; display: block; }
 .rp-hero-portrait-img {
   background-size: cover; background-position: center 18%;
@@ -2419,26 +2439,93 @@ ul { list-style: none; }
   font-size: 0.72rem; color: rgba(255,255,255,0.78); margin-top: 0.4rem;
 }
 
-/* ── Bandeau exposition ──────────────────────────────────────────────────── */
+/* ── Bandeau « Actualité du patrimoine » (carrousel, 2026-11-27) ─────────────
+   Ancien bandeau « Exposition en cours » devenu carrousel : exposition, un
+   trésor tiré au hasard, prochain Flash patrimoine. Les diapositives sont
+   empilées dans la même case de grille (grid-area 1/1) : le bandeau prend la
+   hauteur de la plus haute et ne change jamais de taille en défilant. */
 .rp-expo {
   background: var(--encre); color: #fff;
-  padding: 1.6rem var(--rp-gutter);
-  display: flex; align-items: center; gap: 1.4rem; flex-wrap: wrap;
+  padding: 1.25rem var(--rp-gutter) 0.9rem;
 }
+.rp-carousel-track { display: grid; }
+.rp-slide {
+  grid-area: 1 / 1;
+  display: grid; grid-template-columns: 6.5rem minmax(0, 1fr) auto;
+  align-items: center; gap: 1.4rem;
+  opacity: 0; visibility: hidden;
+  transition: opacity 0.5s ease, visibility 0s linear 0.5s;
+}
+.rp-slide[hidden] { display: none; }
+.rp-slide.is-active { opacity: 1; visibility: visible; transition: opacity 0.5s ease; }
+.rp-slide-media {
+  width: 6.5rem; height: 6.5rem; display: block; overflow: hidden;
+  background: rgba(255,255,255,0.1); border: 1px solid rgba(255,255,255,0.18);
+}
+.rp-slide-media img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.rp-slide-media.is-empty img { display: none; }
+.rp-slide-body { min-width: 0; display: flex; flex-direction: column; gap: 0.35rem; }
 .rp-expo-eyebrow {
   font-size: 0.7rem; letter-spacing: 0.16em; text-transform: uppercase;
   color: var(--rose);
 }
 .rp-expo-title {
   font-family: var(--font-display); font-weight: 400; font-size: 1.6rem;
-  flex: 1; min-width: 17.5rem; line-height: 1.2;
+  line-height: 1.2;
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
 }
+.rp-slide-meta { font-size: 0.78rem; color: rgba(255,255,255,0.78); }
+.rp-slide-actions { display: flex; align-items: center; gap: 0.9rem; flex-wrap: wrap; justify-content: flex-end; }
 .rp-expo-cta {
   background: var(--corail); color: var(--rose);
   font-size: 0.82rem; font-weight: 700; padding: 0.7rem 1.25rem;
   transition: filter var(--transition);
+  white-space: nowrap;
 }
 .rp-expo-cta:hover { filter: brightness(1.08); color: var(--rose); }
+.rp-slide-reroll {
+  background: none; border: 1px solid rgba(255,255,255,0.35); color: #fff;
+  font: inherit; font-size: 0.78rem; font-weight: 600; padding: 0.6rem 0.9rem;
+  cursor: pointer; white-space: nowrap;
+  transition: border-color var(--transition), background var(--transition);
+}
+.rp-slide-reroll:hover { border-color: #fff; background: rgba(255,255,255,0.08); }
+/* Date du Flash : gros chiffre corail sur bleu (emploi autorisé du corail). */
+.rp-slide-date {
+  display: flex; flex-direction: column; align-items: center; line-height: 1;
+  border-left: 1px solid rgba(255,255,255,0.25); padding-left: 1.1rem;
+}
+.rp-slide-date-day { font-family: var(--font-display); font-weight: 700; font-size: 2.6rem; color: var(--corail); }
+.rp-slide-date-month { font-size: 0.7rem; letter-spacing: 0.12em; text-transform: uppercase; color: var(--rose); margin-top: 0.3rem; }
+
+.rp-carousel-nav {
+  display: flex; align-items: center; justify-content: center; gap: 0.6rem;
+  margin-top: 0.8rem;
+}
+.rp-carousel-nav[hidden] { display: none; }
+.rp-carousel-btn {
+  width: 1.9rem; height: 1.9rem; flex-shrink: 0;
+  background: none; border: 1px solid rgba(255,255,255,0.3); color: #fff;
+  font-size: 1rem; line-height: 1; cursor: pointer;
+  display: flex; align-items: center; justify-content: center;
+  transition: border-color var(--transition), background var(--transition);
+}
+.rp-carousel-btn:hover { border-color: #fff; background: rgba(255,255,255,0.08); }
+.rp-carousel-pause { font-size: 0.6rem; margin-left: 0.4rem; }
+.rp-carousel-dots { display: flex; gap: 0.15rem; }
+.rp-carousel-dot {
+  width: 1.9rem; height: 1.9rem; background: none; border: 0; cursor: pointer;
+  display: flex; align-items: center; justify-content: center; padding: 0;
+}
+.rp-carousel-dot::before {
+  content: ''; width: 1.4rem; height: 3px; background: rgba(255,255,255,0.35);
+  transition: background var(--transition);
+}
+.rp-carousel-dot[aria-current="true"]::before { background: var(--corail); }
+.rp-expo :focus-visible { outline: 2px solid var(--rose); outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) {
+  .rp-slide, .rp-slide.is-active { transition: none; }
+}
 
 /* ── Les fonds ───────────────────────────────────────────────────────────── */
 .rp-fonds { padding: clamp(2.25rem, 5vw, 2.875rem) var(--rp-gutter); background: var(--papier); }
@@ -2480,6 +2567,60 @@ ul { list-style: none; }
 }
 .rp-fonds-desc { font-size: 0.82rem; line-height: 1.6; color: var(--text); flex: 1; }
 .rp-fonds-more { font-size: 0.78rem; font-weight: 600; color: var(--carmin); margin-top: 0.25rem; }
+
+/* ── Ils ont numérisé nos documents ──────────────────────────────────────── */
+.rp-numerises {
+  --rp-gutter: clamp(1.25rem, 4vw, 2.5rem);
+  padding: clamp(2.25rem, 5vw, 2.875rem) var(--rp-gutter);
+  background: var(--papier); border-top: 1px solid var(--trait);
+}
+.rp-numerises-lead {
+  font-size: 0.88rem; line-height: 1.65; color: var(--text);
+  max-width: 46rem; margin: -0.4rem 0 1.4rem;
+}
+.rp-partners { display: grid; gap: 1.15rem; }
+.rp-partner {
+  background: #fff; border: 1px solid #E3DED4;
+  display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+}
+.rp-partner--text { grid-template-columns: 1fr; }
+.rp-partner-mosaic {
+  display: grid; grid-template-columns: repeat(3, 1fr); gap: 2px;
+  background: var(--encre); min-height: 12rem;
+}
+.rp-partner-mosaic img {
+  width: 100%; height: 100%; object-fit: cover; display: block;
+}
+.rp-partner-body {
+  padding: 1.25rem 1.4rem 1.35rem;
+  display: flex; flex-direction: column; gap: 0.5rem;
+}
+.rp-partner-org {
+  font-size: 0.7rem; font-weight: 500; letter-spacing: 0.14em; text-transform: uppercase;
+  color: var(--carmin);
+}
+.rp-partner-name {
+  font-family: var(--font-display); font-weight: 600; font-size: 1.3rem;
+  color: var(--encre); line-height: 1.2;
+}
+.rp-partner-desc { font-size: 0.82rem; line-height: 1.6; color: var(--text); }
+.rp-partner-stat { font-size: 0.82rem; color: var(--ink-soft); }
+.rp-partner-stat strong {
+  font-family: var(--font-display); font-size: 1.5rem; font-weight: 600;
+  color: var(--bleu); margin-right: 0.2rem;
+}
+.rp-partner-links {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem 1.2rem;
+  margin-top: 0.35rem;
+}
+.rp-partner-cta {
+  background: var(--encre); color: #fff;
+  font-size: 0.8rem; font-weight: 700; padding: 0.6rem 1.05rem;
+  transition: filter var(--transition);
+}
+.rp-partner-cta:hover { filter: brightness(1.15); color: #fff; }
+.rp-partner-link { font-size: 0.78rem; font-weight: 600; color: var(--carmin); }
+.rp-partner-link:hover { color: var(--encre); }
 
 /* ── Informations pratiques ──────────────────────────────────────────────── */
 .rp-pratique {
@@ -2532,7 +2673,7 @@ ul { list-style: none; }
 /* ── Adaptatif ───────────────────────────────────────────────────────────── */
 @media (max-width: 60rem) {
   .rp-hero { grid-template-columns: 1fr; }
-  .rp-hero-portrait { min-height: 20rem; order: -1; }
+  .rp-hero-portrait { min-height: 14rem; order: -1; }
   .rp-fonds-grid { grid-template-columns: 1fr 1fr; }
   .rp-pratique-grid { grid-template-columns: 1fr 1fr; }
 }
@@ -2540,8 +2681,15 @@ ul { list-style: none; }
   .rp-header-inner { flex-direction: column; align-items: flex-start; gap: 0.9rem; }
   .rp-nav { gap: 1rem; }
   .rp-fonds-grid { grid-template-columns: 1fr; }
+  .rp-partner { grid-template-columns: 1fr; }
+  .rp-partner-mosaic { min-height: 8rem; }
   .rp-pratique-grid { grid-template-columns: 1fr; }
-  .rp-expo { flex-direction: column; align-items: flex-start; }
+  .rp-slide { grid-template-columns: 4.5rem minmax(0, 1fr); gap: 0.9rem 1rem; }
+  .rp-slide-media { width: 4.5rem; height: 4.5rem; }
+  .rp-slide-actions { grid-column: 1 / -1; justify-content: flex-start; }
+  .rp-expo-title { font-size: 1.3rem; }
+  .rp-slide-date { flex-direction: row; align-items: baseline; gap: 0.5rem; border-left: 0; padding-left: 0; }
+  .rp-slide-date-day { font-size: 1.8rem; }
 }
 
 /* ── Publication en iframe ───────────────────────────────────────────────────

@@ -1,0 +1,12 @@
+{
+  "_lisezmoi": "Prochains « Flash patrimoine », affichés dans le carrousel de l'accueil (index.html). Une entrée par séance : date (AAAA-MM-JJ), heure (facultative), titre, image (chemin dans images/ ou adresse https), lien (facultatif). L'accueil montre la première séance dont la date n'est pas encore passée ; s'il n'y en a aucune, la diapositive disparaît. Ordre indifférent.",
+  "flashs": [
+    {
+      "date": "2026-12-12",
+      "heure": "11h",
+      "titre": "Titre du prochain Flash patrimoine — à compléter",
+      "image": "images/manuscrits.jpg",
+      "lien": ""
+    }
+  ]
+}

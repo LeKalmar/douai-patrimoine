@@ -318,11 +318,23 @@
          n'y figure pas, et sa notice n'affiche simplement pas de calendrier. */
       fetch('js/presse-index.json').then(function (r) {
         return r.ok ? r.json() : {};
-      }).catch(function () { return {}; })
+      }).catch(function () { return {}; }),
+      /* Manuscrits numérisés par l'IRHT dans ARCA (npm run build:arca) :
+         chaque notice de manuscrit dont la cote y figure reçoit un lien vers
+         sa notice ARCA (r._arca). Même dégradation silencieuse. */
+      fetch('data/arca-douai.json').then(function (r) {
+        return r.ok ? r.json() : { items: [] };
+      }).catch(function () { return { items: [] }; }),
+      /* Description pièce par pièce des manuscrits (EAD du CCFr, npm run
+         build:manuscrits-ead) : voir groupVolumes() plus bas. */
+      fetch('data/manuscrits-ead.json').then(function (r) {
+        return r.ok ? r.json() : { volumes: {} };
+      }).catch(function () { return { volumes: {} }; })
     ])
       .then(function (res) {
         records = res[0].concat(res[1], res[2], res[3]);
         var presseIndex = res[4] || {};
+        var arcaIndex = buildArcaIndex(res[5] && res[5].items);
         records.forEach(function (r, i) {
           r._id = i;
           /* _fondsLabel (data/non-catalogues.json, data/magasins.json) est
@@ -386,7 +398,19 @@
              année ci-dessus), pas juste "a une vignette" (lien_num existe
              pour la plupart des exemplaires, même sans le moindre scan
              complet derrière). */
-          r._numerise = (r['num'] || r['_lienNumerise'] || r._presseYears) ? 'Numérisé' : 'Non numérisé';
+          /* Manuscrit numérisé par l'IRHT (ARCA) : liens dans la fiche, et
+             vignette ARCA quand la notice n'a pas d'image à elle. */
+          var arca = arcaLinksFor(r, arcaIndex);
+          if (arca.length) {
+            r._arca = arca;
+            if (!r['lien_num'] && arca[0].thumbnail) {
+              r['lien_num'] = arca[0].thumbnail.replace('/full/200,/', '/full/400,/');
+            }
+          }
+          /* Les manuscrits numérisés ailleurs (ARCA) comptent comme
+             « Numérisé » : c'est ce que cherche un chercheur qui coche la
+             case, même si les images ne sont pas dans notre visionneuse. */
+          r._numerise = (r['num'] || r['_lienNumerise'] || r._presseYears || r._arca) ? 'Numérisé' : 'Non numérisé';
           r._sansDate = isSansDate(r) ? 'Sans date connue' : 'Date connue';
           /* Un auteur par entrée (pas une chaîne "NOM Prénom, NOM Prénom"
              jointe) — nécessaire pour filtrer par UN auteur précis quand un
@@ -423,6 +447,11 @@
            masqué de l'inventaire public plutôt qu'affiché avec une case vide
            (demande explicite 2026-09-12). */
         records = records.filter(function (r) { return (r['930$g'] || '').trim(); });
+        /* Une seule entrée par volume physique (pièces reliées ensemble),
+           puis _id = position dans le tableau final : records[_id] doit
+           désigner la bonne notice (état persisté, openDetailId). */
+        records = groupVolumes(records, (res[6] && res[6].volumes) || {});
+        records.forEach(function (r, i) { r._id = i; });
         boot();
       })
       .catch(function (err) {
@@ -432,14 +461,192 @@
       });
   }
 
+  /* ── Manuscrits numérisés dans ARCA (IRHT) ──────────────────────────
+     data/arca-douai.json (scripts/build-arca.mjs) : une entrée par manuscrit
+     ARCA, avec son numéro (« 17 ») et son tome (11 ou null). Côté
+     inventaire, la cote s'écrit « Ms 17 », « Ms 362 Tome I », « Ms 23-1 »
+     (partie d'un volume → rattachée au volume 23). Règle :
+       - notice avec tome : l'entrée ARCA du même tome, sinon celle du
+         volume sans tome ;
+       - notice sans tome : l'entrée ARCA sans tome, sinon tous les tomes
+         numérisés de ce numéro (chacun son lien). */
+  var ROMAN = { I: 1, V: 5, X: 10, L: 50, C: 100 };
+  function romanToInt(t) {
+    var n = 0;
+    for (var i = 0; i < t.length; i++) {
+      var v = ROMAN[t[i]], next = ROMAN[t[i + 1]] || 0;
+      n += v < next ? -v : v;
+    }
+    return n;
+  }
+  function parseMsCote(cote) {
+    var m = /^Ms\.?\s*0*(\d+)\s*([a-z]|bis|ter)?(?![a-z0-9])(?:[\s-]+(?:tome|t\.|vol\.?|volume)\s*([IVXLC]+|\d+)\b)?/i.exec((cote || '').trim());
+    if (!m) return null;
+    var tome = null;
+    if (m[3]) tome = /^\d+$/.test(m[3]) ? Number(m[3]) : romanToInt(m[3].toUpperCase());
+    return { num: m[1] + (m[2] ? m[2].toLowerCase() : ''), tome: tome };
+  }
+  function buildArcaIndex(items) {
+    var idx = {};
+    (items || []).forEach(function (it) {
+      if (!it.arca || !it.num) return;
+      (idx[it.num] = idx[it.num] || []).push(it);
+    });
+    return idx;
+  }
+  function arcaLinksFor(r, idx) {
+    var p = parseMsCote(r['930$g']);
+    if (!p) return [];
+    var list = idx[p.num];
+    if (!list) return [];
+    var sansTome = list.filter(function (it) { return it.tome == null; });
+    if (p.tome != null) {
+      var meme = list.filter(function (it) { return it.tome === p.tome; });
+      return meme.length ? meme : sansTome;
+    }
+    return sansTome.length ? sansTome : list;
+  }
+
+  /* ── Volumes : une entrée par ouvrage relié ─────────────────────────────
+     Plusieurs notices peuvent décrire les pièces d'un même volume physique :
+       1. imprimés Syracuse liés par 481/482 — _reliureOrdre (posé par
+          npm run build, scripts/lib/reserve-index.mjs), pièce de tête
+          d'abord ;
+       2. manuscrits du registre partageant la même cote (« Ms 6 » × 3
+          lignes) — ordonnés par folio de départ (215$a), la plus petite en
+          tête, comme dans notices-syracuse.html ;
+     La pièce de tête reste seule dans la liste et porte _pieces ; les autres
+     disparaissent de la liste mais restent trouvables (leurs titres sont
+     ajoutés à _hay de la tête).
+       3. manuscrits décrits dans les EAD du CCFr (data/manuscrits-ead.json,
+          clé msCoteKey) : _ead = description du volume ; ses pièces
+          (sous-notices du CGM, pièces à folio du fonds Valmore) priment sur
+          celles du registre, plus complètes (incipit, folios). */
+  var ROMAN_LC = { i: 1, v: 5, x: 10, l: 50, c: 100 };
+  /* Même règle que coteKey() de scripts/build-manuscrits-ead.mjs — à
+     changer ensemble. « Ms 362 Tome I » → « 362 t1 », « Ms 1764-019 bis »
+     → « 1764-19 bis ». */
+  function msCoteKey(cote) {
+    var raw = String(cote || '').replace(/\s+/g, ' ').trim();
+    if (!/^ms/i.test(raw)) return null;
+    var s = raw.toLowerCase().replace(/^ms\.?\s*/, '');
+    var m = /^(\d+(?:\s*-\s*\d+)*)\s*(bis|ter|quater|[a-z](?![a-z.]))?(?:\s*[-,]?\s*(?:tome|t\.|vol\.?|volume)\s*([ivxlc]+|\d+)\b)?/.exec(s);
+    if (!m) return null;
+    var num = m[1].split(/\s*-\s*/).map(function (x) { return String(Number(x)); }).join('-');
+    var tome = null;
+    if (m[3]) {
+      if (/^\d+$/.test(m[3])) tome = Number(m[3]);
+      else { tome = 0; for (var i = 0; i < m[3].length; i++) { var v = ROMAN_LC[m[3][i]], nx = ROMAN_LC[m[3][i + 1]] || 0; tome += v < nx ? -v : v; } }
+    }
+    return { key: num + (m[2] ? ' ' + m[2] : '') + (tome ? ' t' + tome : ''), base: num + (m[2] ? ' ' + m[2] : ''), tome: tome };
+  }
+  /* « f. 134v. » → 134,5 (verso après recto) ; Infinity sans folio. */
+  function folioRank(s) {
+    var m = /(\d+)\s*(bis)?\s*(v)?/i.exec(String(s || ''));
+    return m ? Number(m[1]) + (m[2] ? 0.25 : 0) + (m[3] ? 0.5 : 0) : Infinity;
+  }
+  function pieceOf(r) {
+    return {
+      titre: (r['200$a'] || '').trim(),
+      auteur: authorNamesOf(r).join(', '),
+      cote: (r['930$g'] || '').trim(),
+      date: (r['210$d'] || '').trim(),
+      folio: (r['215$a'] || '').trim()
+    };
+  }
+  /* EAD : volume de la cote, ou partie « Tome N » du volume sans tome. */
+  function eadFor(r, volumes) {
+    var k = msCoteKey(r['930$g']);
+    if (!k) return null;
+    if (volumes[k.key]) return volumes[k.key];
+    var base = volumes[k.base];
+    if (!base || !k.tome) return null;
+    var tomePart = (base.parties || []).filter(function (p) {
+      var t = /tome\s+([ivxlc]+|\d+)\b/i.exec(p.ref || '');
+      return t && (msCoteKey('Ms 1 tome ' + t[1]) || {}).tome === k.tome;
+    })[0];
+    if (!tomePart) return base;
+    var copy = {};
+    Object.keys(base).forEach(function (key) { copy[key] = base[key]; });
+    copy.parties = tomePart.parties || [];
+    copy.tome = tomePart.ref;
+    return copy;
+  }
+  function eadTitles(parts, out) {
+    (parts || []).forEach(function (p) {
+      if (p.titre) out.push(p.titre);
+      if (p.parties) eadTitles(p.parties, out);
+    });
+    return out;
+  }
+  function groupVolumes(list, eadVolumes) {
+    var hidden = new Set();
+    var byBarcode = {};
+    list.forEach(function (r) { var b = (r['995$f'] || '').trim(); if (b) byBarcode[b] = r; });
+
+    // 1. Reliures Syracuse (481/482).
+    list.forEach(function (r) {
+      var ordre = r._reliureOrdre;
+      if (!ordre || hidden.has(r)) return;
+      var members = ordre.map(function (b) { return byBarcode[b]; }).filter(Boolean);
+      if (members.length < 2 || members[0]._pieces) return;
+      var head = members[0];
+      head._pieces = members.map(pieceOf);
+      head._piecesSource = 'reliure';
+      members.slice(1).forEach(function (m) { hidden.add(m); });
+    });
+
+    // 2. Lignes du registre partageant la même cote de manuscrit.
+    var groups = {};
+    list.forEach(function (r) {
+      if (hidden.has(r) || r._pieces) return;
+      var k = msCoteKey(r['930$g']);
+      if (!k) return;
+      (groups[k.key] = groups[k.key] || []).push(r);
+    });
+    Object.keys(groups).forEach(function (key) {
+      var g = groups[key];
+      if (g.length < 2) return;
+      g.sort(function (a, b) { return folioRank(a['215$a']) - folioRank(b['215$a']); });
+      g[0]._pieces = g.map(pieceOf);
+      g[0]._piecesSource = 'registre';
+      g.slice(1).forEach(function (m) { hidden.add(m); });
+    });
+
+    // 3. Description EAD, et recherche étendue aux pièces.
+    var out = list.filter(function (r) { return !hidden.has(r); });
+    out.forEach(function (r) {
+      var ead = eadFor(r, eadVolumes);
+      if (ead) r._ead = ead;
+      var extra = [];
+      (r._pieces || []).forEach(function (p) { extra.push(p.titre, p.auteur, p.cote); });
+      if (ead) eadTitles(ead.parties, extra);
+      if (extra.length) r._hay += ' ' + extra.join(' ').toLowerCase();
+    });
+    return out;
+  }
+
   function boot() {
     /* Fonds passé en URL (« inventaire.html?fonds=Douaisien »), utilisé par les
        cartes de l'accueil — prime sur un éventuel état restauré (voir
        restoreState() ci-dessus) : ce lien direct est une visite neuve, pas un
        retour depuis la visionneuse. */
-    var target = new URLSearchParams(window.location.search).get('fonds');
-    if (target && records.some(function (r) { return r._fonds === target; })) {
+    var urlParams = new URLSearchParams(window.location.search);
+    var target = urlParams.get('fonds');
+    /* « ?arca=<adresse de la notice ARCA> » : carrousel de l'accueil
+       (« Un trésor au hasard ») → ouvre directement la fiche du manuscrit. */
+    var arcaTarget = urlParams.get('arca');
+    var arcaRec = arcaTarget ? records.find(function (r) {
+      return r._arca && r._arca.some(function (it) { return it.arca === arcaTarget; });
+    }) : null;
+    if (arcaRec) {
+      pendingOpenId = arcaRec._id;
+      pendingScrollY = null;
+    } else if (target && records.some(function (r) { return r._fonds === target; })) {
       active.fonds.add(target);
+      /* « &numerise=1 » : section « Ils ont numérisé nos documents » de
+         l'accueil → seulement les documents numérisés de ce fonds. */
+      if (urlParams.get('numerise') === '1') active.numerise.add('Numérisé');
     } else {
       restoreState();
     }
@@ -1111,6 +1318,11 @@
     var cote = (rec['930$g'] || '').trim();
     if (cote) tags.innerHTML += '<span class="inv-tag-cote">' + esc(cote) + '</span>';
     if (rec._type) tags.innerHTML += '<span class="inv-tag-type">' + esc(rec._type) + '</span>';
+    var nbPieces = volumePieceCount(rec);
+    if (nbPieces >= 2) {
+      tags.innerHTML += '<span class="inv-tag-pieces">' + nbPieces +
+        (rec._piecesSource === 'reliure' ? ' pièces reliées' : ' pièces') + '</span>';
+    }
     main.appendChild(tags);
 
     row.appendChild(main);
